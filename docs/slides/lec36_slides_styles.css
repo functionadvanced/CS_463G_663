@@ -24,14 +24,10 @@
 .reveal section.ar36-slide .ar36-sampling { max-height: 175px; }
 .reveal section.ar36-slide .ar36-teacher { max-height: 210px; }
 .reveal section.ar36-slide .ar36-rnn { max-height: 240px; }
-.reveal section.ar36-slide .ar36-scalar { max-height: 160px; }
 .reveal section.ar36-slide .ar36-head { max-height: 215px; }
 .reveal section.ar36-slide .ar36-dependency { max-height: 180px; }
 .reveal section.ar36-slide .ar36-lstm { max-height: 165px; }
-.reveal section.ar36-slide .ar36-gru { max-height: 175px; }
 .reveal section.ar36-slide .ar36-image-order { max-height: 230px; }
 .reveal section.ar36-slide .ar36-mask { max-height: 270px; }
 .reveal section.ar36-slide .ar36-patterns { max-height: 140px; }
 .reveal section.ar36-slide .ar36-paper { font-size: 0.74em; line-height: 1.25; margin-top: 0.6em; }
-.reveal section.ar36-slide .pseudo-code { font-size: 0.72em; line-height: 1.4; }
-.reveal section.ar36-slide .pseudo-line { min-height: 1.4em; white-space: nowrap; }
