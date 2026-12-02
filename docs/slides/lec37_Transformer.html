@@ -164,16 +164,16 @@ Peizhong Ju
 
   <p class="date">Fall 2026</p>
 </section>
-<section id="context" class="slide level2 att37-slide">
-<h2>Context Changes a Word’s Meaning</h2>
-<p>A <strong>Transformer</strong> is a neural-network architecture that uses <strong>attention</strong> to combine information from different sequence positions, without recurrent state updates.</p>
-<p><img data-src="imgs/drawio/lec37/bank-context.png" class="att37-context" alt="Two illustrative contexts for bank: river points toward a riverbank interpretation, and money points toward a financial-bank interpretation. These are schematic relationships, not measured attention weights."></p>
-<p>Attention produces a <strong>contextual representation</strong>: a numeric vector influenced by the surrounding input, not only by the word itself.</p>
-<div class="att37-paper">
-<p>Introduced by Ashish Vaswani et al.&nbsp;(2017), <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener"><em>Attention Is All You Need</em></a>.</p>
+<section id="transformer-generation" class="slide level2 att37-slide">
+<h2>Why Transformers Can Process Tokens in Parallel</h2>
+<p>A <strong>latent representation</strong> is an internal vector for a token (a word or word piece). Here, both models start with the same three known tokens: <strong>The</strong>, <strong>sky</strong>, <strong>is</strong>.</p>
+<p><img data-src="imgs/drawio/lec37/parallel-representations.png" class="att37-parallel" alt="For The, sky, is, the recurrent model's hidden states h1, h2, and h3 form a chain. In a Transformer layer, the same three input positions feed self-attention, which computes outputs z1, z2, and z3 without arrows between outputs."></p>
+<p>A <strong>recurrent neural network (RNN)</strong>, including a <strong>long short-term memory (LSTM)</strong> network, must finish one state update before the next position can use it.</p>
+<div class="takeaway">
+<p>With <strong>self-attention</strong>, each position reads directly from the layer’s input vectors. It does not wait for another position’s output from that layer.</p>
 </div>
 <aside class="notes">
-<p>The river/money connections illustrate possible contextual relationships; they are not observations from a trained model, nor a claim that a single attention weight explains a prediction. A real tokenizer can split words into subword pieces. This lecture develops the supplied Beamer attention material using column vectors, consistent with Lecture 38. The full Transformer also includes feedforward layers, residual connections, normalization, and positional information; it is not just one attention operation. The original paper contains an encoder-decoder architecture, while other Transformers can be encoder-only or decoder-only.</p>
+<p>Read the left arrows as dependencies: the representation for “is” must wait for the state after “sky,” which must wait for “The.” An LSTM passes both a hidden state and a cell state; the diagram groups them. On the right, all three outputs are functions of the same already-available layer inputs, not necessarily of every input: a causal language model lets each position read only itself and earlier positions. We can compute the outputs together with matrix operations. This parallelism is across positions within a layer, not across successive layers or across newly generated tokens. It reduces the number of sequential steps, not necessarily the total amount of work. See Section 4 and Table 1 of <a href="https://arxiv.org/html/1706.03762#S4">Attention Is All You Need</a>.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -186,16 +186,16 @@ Peizhong Ju
           display:block!important;
       }</style></aside>
 </section>
-<section id="transformer-generation" class="slide level2 att37-slide">
-<h2>From Recurrence to Attention</h2>
-<p>A <strong>recurrent neural network (RNN)</strong> passes a hidden state through positions one by one. Attention compares a position directly with other available positions; known positions can be processed together.</p>
-<p><img data-src="imgs/drawio/lec37/transformer-generation.png" class="att37-generation" alt="The prefix The sky is enters token embedding and Transformer layers, followed by an output head producing a next-token distribution. A selected token blue is appended to the prefix."></p>
-<p>For an <strong>autoregressive</strong> Transformer, generation still chooses one new token at a time. The <strong>prefix</strong> is the sequence chosen so far.</p>
-<div class="takeaway">
-<p>Attention returns feature vectors. An <strong>output head</strong> maps the final representations to next-token scores; <strong>softmax</strong> normalizes those scores into probabilities.</p>
+<section id="context" class="slide level2 att37-slide">
+<h2>Context Changes a Word’s Meaning</h2>
+<p><strong>Attention</strong> lets a Transformer mix information from different positions. Why might the same word need a different vector in these two sentences?</p>
+<p><img data-src="imgs/drawio/lec37/bank-context.png" class="att37-context" alt="Two illustrative contexts for bank: river points toward a riverbank interpretation, and money points toward a financial-bank interpretation. These are schematic relationships, not measured attention weights."></p>
+<p>Attention produces a <strong>contextual representation</strong>: a numeric vector influenced by the surrounding input, not only by the word itself.</p>
+<div class="att37-paper">
+<p>Introduced by Ashish Vaswani et al.&nbsp;(2017), <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener"><em>Attention Is All You Need</em></a>.</p>
 </div>
 <aside class="notes">
-<p>The diagram summarizes a decoder-only language model, not every Transformer. The output head is the final prediction mapping, followed by softmax over the vocabulary. The attention weights discussed later instead normalize over context positions. A feedforward computation across layers is still sequential in depth; parallel positions do not mean all computation happens at once. A conventional autoregressive decoder must wait for the actual previous sampled token. Caching does not remove that dependency.</p>
+<p>The river/money connections illustrate possible contextual relationships; they are not observations from a trained model, nor a claim that a single attention weight explains a prediction. A real tokenizer can split words into subword pieces. This lecture develops the supplied Beamer attention material using column vectors, consistent with Lecture 38. The full Transformer also includes feedforward layers, residual connections, normalization, and positional information; it is not just one attention operation. The original paper contains an encoder-decoder architecture, while other Transformers can be encoder-only or decoder-only.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -414,7 +414,9 @@ V=\begin{bmatrix}2&amp;0&amp;2\\0&amp;2&amp;2\end{bmatrix},\qquad d_k=2.</span><
 <p>Normalize <strong>down each column</strong>, over keys for one query. Do not normalize across different queries.</p>
 </div>
 <aside class="notes">
-<p>The diagram uses the two previous queries q and q’ as columns of Q. Its rows index context positions, and its columns index queries. Multiplication by V independently mixes the same value bank for each query. In the toy case O has columns (1.604,1.198)^T and (1.198,1.604)^T. Many implementations orient the matrices differently; the later row-layout slide makes that transpose explicit.</p>
+<p>The diagram uses the two previous queries q and q’ as columns of Q. Its rows index context positions, and its columns index queries. Multiplication by V independently mixes the same value bank for each query. In the toy case O has columns (1.604,1.198)^T and (1.198,1.604)^T.</p>
+<p>Optional shape check: With 10 keys, 4 queries, 16 key/query features, and 32 value features, K is 16 by 10, Q is 16 by 4, and V is 32 by 10. The score matrix is 10 by 4 and the output is 32 by 4.</p>
+<p>The original paper and <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html">PyTorch’s scaled dot-product attention</a> place vectors in rows. Transposing Q, K, V, and O gives <span class="math inline">O_r=\operatorname{softmax}_{\text{rows}}(Q_rK_r^T/\sqrt{d_k})V_r</span>. This is the same operation: normalize over keys, across each row in that layout. Lecture 38 keeps the column convention.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -465,35 +467,6 @@ V=\begin{bmatrix}2&amp;0&amp;2\\0&amp;2&amp;2\end{bmatrix},\qquad d_k=2.</span><
           display:block!important;
       }</style></aside>
 </section>
-<section id="shape-practice" class="slide level2 att37-slide">
-<h2>Check the Matrix Shapes</h2>
-<p>There are <span class="math inline">n=10</span> context positions and <span class="math inline">m=4</span> queries. Embeddings have <span class="math inline">d_e=64</span> features; keys/queries have <span class="math inline">d_k=16</span> and values have <span class="math inline">d_v=32</span>.</p>
-<div class="question">
-<p>What are the shapes of <span class="math inline">K,Q,V</span>, of the score/weight matrix, and of the output? Keep one vector per column.</p>
-</div>
-<div class="fragment takeaway" data-fragment-index="0">
-<p><span class="math inline">K:16\times10</span>, <span class="math inline">Q:16\times4</span>, <span class="math inline">V:32\times10</span>.</p>
-</div>
-<div class="fragment takeaway" data-fragment-index="1">
-<p><span class="math inline">K^TQ:(10\times16)(16\times4)=10\times4</span>. Softmax keeps this shape.</p>
-</div>
-<div class="fragment takeaway" data-fragment-index="2">
-<p><span class="math inline">O=VA:(32\times10)(10\times4)=32\times4</span>: <strong>one output per query</strong>.</p>
-</div>
-<aside class="notes">
-<p>The embedding dimension determines the projection input dimensions, not the output vector count. As a follow-up, W_K and W_Q have shape 16 by 64, and W_V has shape 32 by 64. Four queries do not mean four stored values; each of the four outputs mixes the same ten values with its own weights.</p>
-<style type="text/css">
-        span.MJX_Assistive_MathML {
-          position:absolute!important;
-          clip: rect(1px, 1px, 1px, 1px);
-          padding: 1px 0 0 0!important;
-          border: 0!important;
-          height: 1px!important;
-          width: 1px!important;
-          overflow: hidden!important;
-          display:block!important;
-      }</style></aside>
-</section>
 <section id="self-cross-attention" class="slide level2 att37-slide">
 <h2>Self-Attention and Cross-Attention</h2>
 <p><strong>Self-attention</strong> draws queries, keys, and values from the <strong>same</strong> sequence. <strong>Cross-attention</strong> uses queries from one sequence and keys/values from <strong>another</strong>.</p>
@@ -520,12 +493,12 @@ V=\begin{bmatrix}2&amp;0&amp;2\\0&amp;2&amp;2\end{bmatrix},\qquad d_k=2.</span><
 <h2>Parallel Training, Sequential Generation</h2>
 <p>During training, the full observed sentence is available. <strong>Teacher forcing</strong> uses its correct earlier tokens to predict each next token.</p>
 <p><img data-src="imgs/drawio/lec37/training-generation.png" class="att37-training" alt="Known training prefixes The, The sky, and The sky is predict sky, is, and blue and can be evaluated together. During generation The sky is must first produce a token before the new prefix can be evaluated."></p>
-<p>A <strong>causal mask</strong> blocks attention to later input positions, so a next-token prediction cannot read its own target or later tokens.</p>
+<p>A <strong>causal mask</strong> blocks attention to later positions so a prediction cannot read its target. An <strong>output head</strong> turns each position’s vector into next-token scores.</p>
 <div class="takeaway">
-<p>Many training positions can run in parallel. Ordinary autoregressive generation still extends the actual prefix one token at a time.</p>
+<p>Training positions can run in parallel. During <strong>autoregressive generation</strong>, each new token depends on the tokens already generated.</p>
 </div>
 <aside class="notes">
-<p>The target is shifted one position after its corresponding input. The representation after input position j may use positions up to j and predicts token j+1. Masking must apply at every attention layer, not just at the output. The next lecture develops the mask and full blocks. Parallel attention does not bypass dependencies between layers or between sampled future tokens. An RNN still has a recurrence dependency between training positions even when all inputs are known.</p>
+<p>The target is shifted one position after its corresponding input. The representation after input position j may use positions up to j and predicts token j+1. Masking must apply at every attention layer, not just at the output. The output head scores vocabulary entries, and softmax can convert those scores into a next-token distribution. These probabilities are over the vocabulary, not the context positions used in attention. A prefix is the sequence so far. During ordinary generation, the model must choose the next token before it knows the new prefix. The next lecture develops the mask and full blocks.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -563,21 +536,20 @@ V=\begin{bmatrix}2&amp;0&amp;2\\0&amp;2&amp;2\end{bmatrix},\qquad d_k=2.</span><
           display:block!important;
       }</style></aside>
 </section>
-<section id="row-layout" class="slide level2 att37-slide">
-<h2>Reading the Row-Vector Formula</h2>
-<p>Today, positions are <strong>columns</strong> and softmax normalizes down each column:</p>
-<p><span class="math display">O=V\,\operatorname{softmax}_{\text{columns}}\!\left(\frac{K^TQ}{\sqrt{d_k}}\right).</span></p>
-<p>The original paper and common library layouts use <strong>rows</strong>. Define <span class="math inline">Q_r=Q^T</span>, <span class="math inline">K_r=K^T</span>, <span class="math inline">V_r=V^T</span>, and <span class="math inline">O_r=O^T</span>:</p>
-<p><span class="math display">O_r=\operatorname{softmax}_{\text{rows}}\!\left(\frac{Q_rK_r^T}{\sqrt{d_k}}\right)V_r.</span></p>
-<p>Here <span class="math inline">Q_r:m\times d_k</span>, <span class="math inline">K_r:n\times d_k</span>, and <span class="math inline">V_r:n\times d_v</span>. Normalize <strong>across each row</strong>, over its <span class="math inline">n</span> keys.</p>
+<section id="takeaways" class="slide level2 att37-slide">
+<h2>Takeaways</h2>
+<p><img data-src="imgs/drawio/lec37/attention-summary.png" class="att37-summary" alt="Attention has three steps: match queries with keys, normalize the scores, and mix the values into output vectors."></p>
+<ul>
+<li><strong>Embeddings</strong> represent tokens; attention makes representations depend on context.</li>
+<li><strong>Queries and keys</strong> determine weights; <strong>values</strong> supply the mixed content.</li>
+<li>With column vectors, normalize over keys <strong>down each score column</strong>.</li>
+<li>Attention processes <strong>known positions in parallel</strong>; generating new tokens is still sequential.</li>
+</ul>
 <div class="takeaway">
-<p>Same calculation, different storage layout. Do not mix one convention’s formula with the other’s normalization axis.</p>
-</div>
-<div class="att37-paper">
-<p>Library reference: <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html" target="_blank" rel="noopener">PyTorch scaled dot-product attention</a>.</p>
+<p>Next: multiple attention heads, position information, and the complete Transformer block.</p>
 </div>
 <aside class="notes">
-<p>The transpose of a column-wise softmax is a row-wise softmax of the transposed score matrix. The library function also supports leading batch/head dimensions and optional masks/dropout, omitted here. In its row layout the softmax dimension is the last score dimension. Lecture 38 continues with the column-vector convention, so this slide is a translation guide, not a notation switch.</p>
+<p>Optional verbal checks: Changing only V changes the mixture but not the weights. Self-attention draws Q and K from the same inputs, but their projections are separate. Attention weights are over context positions, not vocabulary entries.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -589,34 +561,6 @@ V=\begin{bmatrix}2&amp;0&amp;2\\0&amp;2&amp;2\end{bmatrix},\qquad d_k=2.</span><
           overflow: hidden!important;
           display:block!important;
       }</style></aside>
-</section>
-<section id="quick-check" class="slide level2 att37-slide">
-<h2>Quick Check</h2>
-<p><strong>1.</strong> If only <span class="math inline">V</span> changes, do the attention weights change?</p>
-<div class="fragment takeaway" data-fragment-index="0">
-<p>No, if <span class="math inline">Q</span> and <span class="math inline">K</span> stay fixed. The weights stay the same, although the output may change.</p>
-</div>
-<p><strong>2.</strong> Does self-attention force <span class="math inline">Q</span> and <span class="math inline">K</span> to be identical?</p>
-<div class="fragment takeaway" data-fragment-index="1">
-<p>No.&nbsp;They come from the same sequence but use separate learned projections.</p>
-</div>
-<p><strong>3.</strong> Are attention weights probabilities over the vocabulary?</p>
-<div class="fragment takeaway" data-fragment-index="2">
-<p>No.&nbsp;They mix <strong>context positions</strong>. A language model’s output head predicts vocabulary probabilities.</p>
-</div>
-</section>
-<section id="takeaways" class="slide level2 att37-slide">
-<h2>Takeaways</h2>
-<p><img data-src="imgs/drawio/lec37/attention-summary.png" class="att37-summary" alt="Attention has three steps: match queries with keys, normalize the scores, and mix the values into output vectors."></p>
-<ul>
-<li><strong>Embeddings</strong> represent tokens; attention makes representations depend on context.</li>
-<li><strong>Queries and keys</strong> determine weights; <strong>values</strong> supply the mixed content.</li>
-<li>With column vectors, normalize over keys <strong>down each score column</strong>.</li>
-<li><strong>Parallel training</strong> is compatible with <strong>sequential generation</strong>.</li>
-</ul>
-<div class="takeaway">
-<p>Next: multiple attention heads, position information, and the complete Transformer block.</p>
-</div>
 <p><a href="../asset_credits.html#lec37" class="asset-credit-link" target="_blank" rel="noopener">Asset credits</a></p>
 
 
