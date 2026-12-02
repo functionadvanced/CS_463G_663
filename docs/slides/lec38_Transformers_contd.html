@@ -166,10 +166,9 @@ Peizhong Ju
 </section>
 <section id="model-overview" class="slide level2 tr38-slide">
 <h2>From Attention to a Language Model</h2>
-<p>Recall: queries <span class="math inline">Q</span> and keys <span class="math inline">K</span> set weights; values <span class="math inline">V</span> supply content. Each vector is a <strong>column</strong>, and <span class="math inline">d_k</span> is the number of key/query features:</p>
-<p><span class="math display">O=V\,\operatorname{softmax}_{\text{columns}}\!\left(\frac{K^TQ}{\sqrt{d_k}}\right).</span></p>
+<p>A language model takes a <strong>prefix</strong>, the tokens seen so far, and predicts the next token. Recall from Lecture 37: queries match keys, and the resulting weights mix values.</p>
 <p><img data-src="imgs/drawio/lec38/model-pipeline.png" class="tr38-pipeline" alt="A text prefix passes through token and position representation, repeated Transformer blocks, and a vocabulary prediction head to produce a next-token distribution."></p>
-<p>A <strong>block</strong> is a repeated group of neural-network operations. A language model needs complete blocks and an output head, not just one attention calculation.</p>
+<p>A <strong>block</strong> is a repeated group of layers. The <strong>output head</strong> turns the final vectors into scores over possible next tokens. We’ll follow this pipeline in the phone-review notebook.</p>
 <aside class="notes">
 <p>The pipeline is a decoder-only autoregressive language model. Encoder-only and encoder-decoder Transformers also exist. Softmax runs down each score column across keys, as in Lecture 37. The generic token/position stage includes either added position vectors or position-aware operations inside attention. The lecture develops the supplied Beamer and TikZ source, with the same column-vector convention. Reference: Vaswani et al.&nbsp;(2017), Attention Is All You Need, https://arxiv.org/abs/1706.03762.</p>
 <style type="text/css">
@@ -187,13 +186,13 @@ Peizhong Ju
 <section id="multiple-heads" class="slide level2 tr38-slide">
 <h2>Several Attention Heads</h2>
 <p>An <strong>attention head</strong> is one attention computation with its own learned query, key, and value projections. <strong>Multi-head attention (MHA)</strong> runs several heads on the same input.</p>
-<p><img data-src="imgs/drawio/lec38/parallel-heads.png" class="tr38-heads" alt="The same input X enters two attention heads with separate learned Q, K, V projections. Their output vectors are stacked and passed through learned output projection W_O."></p>
+<p><img data-src="imgs/drawio/lec38/parallel-heads.png" class="tr38-heads" alt="The same input X enters two attention heads with separate learned Q, K, V projections. Their output vectors are stacked and passed through the learned output projection, W sub O."></p>
 <p><strong>Concatenate</strong> means stack the head outputs end to end, preserving their separate coordinates. A learned output projection <span class="math inline">W_O</span> mixes those coordinates.</p>
 <div class="takeaway">
 <p>Heads can learn different relationships. They are not required to specialize in predefined roles or to produce different attention patterns.</p>
 </div>
 <aside class="notes">
-<p>Each head uses the single-head computation from Lecture 37. For self-attention all heads receive the same source sequence, but their projection parameters differ. Concatenation stacks features, not positions. For H heads with d_v output features each, W_O has shape d_e by H*d_v. With n query positions the final output has shape d_e by n.&nbsp;H is the number of heads, not the query count. Reference: Vaswani et al., Section 3.2.2.</p>
+<p>Each head uses the single-head computation from Lecture 37. Concatenation stacks features, not positions. The notebook splits 128 features into 8 heads of 16 features per position, then joins them back into 128 before the output projection. Reference: Vaswani et al., Section 3.2.2.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -208,18 +207,17 @@ Peizhong Ju
 </section>
 <section id="head-example" class="slide level2 tr38-slide">
 <h2>A Two-Head Example</h2>
-<p>For <strong>one query</strong>, suppose the head outputs are <span class="math inline">u_1=(2,0)^T</span> and <span class="math inline">u_2=(0,3)^T</span>.</p>
-<p>Concatenation gives <strong>four features</strong>, not their two-feature sum:</p>
+<p>At one token position, suppose two heads output <span class="math inline">u_1=(2,0)^T</span> and <span class="math inline">u_2=(0,3)^T</span>. Concatenating gives <strong>four features</strong>:</p>
 <p><span class="math display">c=\begin{bmatrix}u_1\\u_2\end{bmatrix}
 =\begin{bmatrix}2\\0\\0\\3\end{bmatrix}.</span></p>
 <div class="question">
 <p>With output projection <span class="math inline">W_O=\begin{bmatrix}1&amp;0&amp;1&amp;0\\0&amp;1&amp;0&amp;1\end{bmatrix}</span>, what is <span class="math inline">W_Oc</span>?</p>
 </div>
 <div class="fragment takeaway">
-<p><span class="math inline">W_Oc=(2,3)^T</span>. The <span class="math inline">2\times4</span> projection returns two features. Learned weights can mix the head coordinates differently.</p>
+<p><span class="math inline">W_Oc=(2,3)^T</span>. This <span class="math inline">2\times4</span> matrix returns two features, but a different learned matrix could mix the four features differently.</p>
 </div>
 <aside class="notes">
-<p>These head outputs and the output matrix are constructed examples, not trained parameters. W_O is not required to sum coordinates. In a real model it is learned jointly with the per-head projections. For multiple queries, the same output projection acts on each concatenated output column independently.</p>
+<p>Concatenation preserves all four features before projection; it does not add the head outputs. The projection matrix in this example happens to sum corresponding coordinates. In the notebook, the output projection maps the 128 joined features to 128; the example uses different dimensions to show that projection can change the width.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -258,63 +256,16 @@ Peizhong Ju
       }</style></aside>
 </section>
 <section id="causal-mask" class="slide level2 tr38-slide">
-<h2>The Mask in Column-Vector Notation</h2>
-<p>In the score matrix, row <span class="math inline">j</span> is a <strong>key</strong> position and column <span class="math inline">i</span> is a <strong>query</strong> position. The additive mask has <span class="math inline">M_{j,i}=0</span> when <span class="math inline">j\le i</span>, and <span class="math inline">-\infty</span> otherwise.</p>
+<h2>Two Masks: Future Tokens and Padding</h2>
+<p>In our column layout, row <span class="math inline">j</span> is a key and column <span class="math inline">i</span> is a query. The <strong>causal mask</strong> <span class="math inline">M</span> adds <span class="math inline">0</span> for <span class="math inline">j\le i</span> and <span class="math inline">-\infty</span> for future keys. Here <span class="math inline">d_k</span> counts features per query or key.</p>
 <p><span class="math display">A=\operatorname{softmax}_{\text{columns}}\!\left(\frac{K^TQ}{\sqrt{d_k}}+M\right).</span></p>
 <p><img data-src="imgs/drawio/lec38/column-causal-mask.png" class="tr38-mask" alt="Three-by-three additive mask with keys as rows and queries as columns. Row 1 is 0,0,0; row 2 is negative infinity,0,0; row 3 is negative infinity,negative infinity,0. Allowed entries are on and above the diagonal."></p>
-<p>If the three scores in query column 2 were all zero <strong>before masking</strong>, what weights would result?</p>
+<p>The notebook also uses a <strong>padding mask</strong>, which blocks the filler tokens added to make reviews the same length in a batch.</p>
 <div class="fragment takeaway">
-<p><span class="math inline">(1/2,1/2,0)^T</span>. Mask <strong>before</strong> softmax: blocked positions receive zero weight, and allowed weights still sum to one.</p>
+<p>Mask <strong>before</strong> softmax: blocked keys get zero weight, and the allowed weights still sum to one.</p>
 </div>
 <aside class="notes">
-<p>The allowed triangle is upper triangular because this lecture puts keys in rows and queries in columns. It is transposed in common row-vector formulas. Column 2 permits key positions 1 and 2, blocking key 3. An ordinary finite score of zero is not a blocked score: exp(0)=1, while exp(-infinity)=0. Do not simply zero some weights after softmax without renormalizing. Every query here can attend to itself, so no column is completely masked. Padding masks, batching, and dropout are omitted.</p>
-<style type="text/css">
-        span.MJX_Assistive_MathML {
-          position:absolute!important;
-          clip: rect(1px, 1px, 1px, 1px);
-          padding: 1px 0 0 0!important;
-          border: 0!important;
-          height: 1px!important;
-          width: 1px!important;
-          overflow: hidden!important;
-          display:block!important;
-      }</style></aside>
-</section>
-<section id="masked-attention-algorithm" class="slide level2 tr38-slide">
-<h2>Causal Attention Computation</h2>
-<p>Inputs are already projected for one sequence. <code>@</code> is matrix multiplication; <code>n</code> counts positions and <code>dk</code> counts key/query features.</p>
-<div class="pseudo-code">
-<div class="pseudo-line">
-<span class="pseudo-kw">function</span> <span class="pseudo-fn">CausalAttention</span>(<span class="pseudo-var">Q</span>, <span class="pseudo-var">K</span>, <span class="pseudo-var">V</span>)
-</div>
-<div class="pseudo-line fragment indent-1" data-fragment-index="0">
-<span class="pseudo-var">n</span>, <span class="pseudo-var">dk</span> <span class="pseudo-op">=</span> <span class="pseudo-fn">Columns</span>(<span class="pseudo-var">Q</span>), <span class="pseudo-fn">Rows</span>(<span class="pseudo-var">K</span>)
-</div>
-<div class="pseudo-line fragment indent-1" data-fragment-index="1">
-<span class="pseudo-var">scores</span> <span class="pseudo-op">=</span> (<span class="pseudo-fn">Transpose</span>(<span class="pseudo-var">K</span>) <span class="pseudo-op">@</span> <span class="pseudo-var">Q</span>) <span class="pseudo-op">/</span> <span class="pseudo-fn">sqrt</span>(<span class="pseudo-var">dk</span>)
-</div>
-<div class="pseudo-line fragment indent-1" data-fragment-index="2">
-<span class="pseudo-kw">for</span> <span class="pseudo-var">i</span> <span class="pseudo-op">=</span> <span class="pseudo-num">1</span>, …, <span class="pseudo-var">n</span>
-</div>
-<div class="pseudo-line fragment indent-2" data-fragment-index="2">
-<span class="pseudo-kw">for</span> <span class="pseudo-var">j</span> <span class="pseudo-op">=</span> <span class="pseudo-var">i</span> <span class="pseudo-op">+</span> <span class="pseudo-num">1</span>, …, <span class="pseudo-var">n</span>
-</div>
-<div class="pseudo-line fragment indent-3" data-fragment-index="3">
-<span class="pseudo-var">scores</span>[<span class="pseudo-var">j</span>, <span class="pseudo-var">i</span>] <span class="pseudo-op">=</span> <span class="pseudo-lit">-infinity</span>
-</div>
-<div class="pseudo-line fragment indent-1" data-fragment-index="4">
-<span class="pseudo-var">weights</span> <span class="pseudo-op">=</span> <span class="pseudo-fn">Softmax</span>(<span class="pseudo-var">scores</span>, <span class="pseudo-var">axis</span><span class="pseudo-op">=</span><span class="pseudo-num">0</span>)
-</div>
-<div class="pseudo-line fragment indent-1" data-fragment-index="4">
-<span class="pseudo-kw">return</span> <span class="pseudo-var">V</span> <span class="pseudo-op">@</span> <span class="pseudo-var">weights</span>
-</div>
-</div>
-<p>Axis <code>0</code> normalizes <strong>down each query column</strong>, across keys. The inner loop is empty when <code>i = n</code>.</p>
-<div class="takeaway">
-<p>The mask permits parallel training positions without allowing a prediction to use future input.</p>
-</div>
-<aside class="notes">
-<p>This is one-based pseudocode for equally many key and query positions, not runnable Python or a cached single-query decode call. A vectorized library operation normally constructs the same mask without these explicit loops. Rows are keys and columns are queries; use scores[j,i], not scores[i,j]. Reveal the dimensions, scores, index loops, blocked entries, then normalization and value mixture. Stable softmax subtracts a finite allowed maximum before exponentiation. Apply the causal restriction within every self-attention head at every layer.</p>
+<p>The figure puts keys in rows and queries in columns. The notebook puts queries in rows and keys in columns, so its mask is the transpose of the figure. It adds the padding mask to the causal mask before attention. Optional check: if the three scores in query column 2 are all zero before masking, the resulting weights are (1/2, 1/2, 0). Exponentiating negative infinity gives zero, while a finite score of zero is still allowed.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -331,35 +282,12 @@ Peizhong Ju
 <h2>Token Order Needs a Signal</h2>
 <p>Attention alone, without position information or a causal mask, has no built-in coordinates for <strong>first</strong>, <strong>second</strong>, or <strong>third</strong>. Order can change meaning:</p>
 <p><img data-src="imgs/drawio/lec38/order-signal.png" class="tr38-order" alt="At positions 1,2,3 the tokens five,minus,two mean 3, while two,minus,five mean negative 3. The words are the same but their positions differ."></p>
-<p>A <strong>positional encoding</strong> supplies location information. One approach adds position vector <span class="math inline">p_t</span> to token embedding <span class="math inline">e_t</span>:</p>
-<p><span class="math display">z_t=e_t+p_t.</span></p>
+<p>A <strong>positional encoding</strong> supplies location information. Some models add a position vector to each token embedding. In the notebook, the position signal goes into the attention calculation itself.</p>
 <div class="takeaway">
-<p>Content says <strong>which token</strong>; a position signal says <strong>where it occurs</strong>. Position vectors may be learned or computed from a fixed rule.</p>
+<p>Content says <strong>which token</strong>; a position signal says <strong>where it occurs</strong>.</p>
 </div>
 <aside class="notes">
-<p>Without positional signals or order-dependent masks, jointly permuting the inputs of self-attention permutes its outputs in the same way: permutation equivariance, not invariance of the entire output sequence. With a fixed query, consistently permuting key/value pairs leaves their weighted sum unchanged. A causal mask already introduces an order-dependent restriction, so do not claim that any causal model without added positional vectors is completely order-blind. The arithmetic results in the diagram illustrate meaning, not actual model outputs.</p>
-<style type="text/css">
-        span.MJX_Assistive_MathML {
-          position:absolute!important;
-          clip: rect(1px, 1px, 1px, 1px);
-          padding: 1px 0 0 0!important;
-          border: 0!important;
-          height: 1px!important;
-          width: 1px!important;
-          overflow: hidden!important;
-          display:block!important;
-      }</style></aside>
-</section>
-<section id="sinusoidal-positions" class="slide level2 tr38-slide">
-<h2>Sinusoidal Position Vectors</h2>
-<p>A <strong>sinusoid</strong> is a sine or cosine wave. The original Transformer uses pairs of waves that vary at different rates. For even embedding size <span class="math inline">d_e</span>:</p>
-<p><span class="math display">p_t[2r]=\sin(t\omega_r),\qquad p_t[2r+1]=\cos(t\omega_r),
-\qquad \omega_r=10000^{-2r/d_e}.</span></p>
-<p>Here <span class="math inline">t=0,1,\ldots</span> is position, <span class="math inline">r=0,\ldots,d_e/2-1</span> indexes feature pairs, and <span class="math inline">\omega_r</span> is the angle change per position in radians.</p>
-<p><img data-src="imgs/drawio/lec38/positional-frequencies.png" class="tr38-frequencies" alt="Precisely sampled sine curves show sin(t) changing rapidly and sin(0.1t) changing slowly over positions 0 through 20. These are two feature rates when embedding size is 8."></p>
-<p>For the first pair, <span class="math inline">t=0</span> gives <span class="math inline">(0,1)</span> and <span class="math inline">t=1</span> gives approximately <span class="math inline">(0.841,0.540)</span>. Multiple rates supply position signals at different scales.</p>
-<aside class="notes">
-<p>The figure uses d_e=8, for which omega_0=1 and omega_1=0.1; the other pairs have rates 0.01 and 0.001. Curves show the continuous functions for intuition, but sequence positions are integers. Sine and cosine in the same pair share a rate. The two-dimensional pair at t+delta is a rotation of that at t with angle depending on delta; the trigonometric derivation is optional. Fixed encodings can be evaluated outside the training length, but that alone does not guarantee reliable long-context extrapolation. Reference: Vaswani et al., Section 3.5.</p>
+<p>Without positional signals or order-dependent masks, permuting the inputs of self-attention permutes its outputs the same way. A causal mask already introduces an order-dependent restriction. The arithmetic results in the diagram illustrate meaning, not actual model outputs. The original Transformer added sine and cosine features at different frequencies to token embeddings; the next slide shows a different way to use rotations at multiple rates.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -379,7 +307,7 @@ Peizhong Ju
 <p>Below, use <span class="math inline">q_i=k_j=(1,0)^T</span> and <span class="math inline">\theta=\pi/2</span>: a quarter turn per position.</p>
 <p><img data-src="imgs/drawio/lec38/rotary-positions.png" class="tr38-rotary" alt="With unrotated query and key both (1,0) and a quarter-turn per position, positions 0 and 1 give rotated vectors (1,0) and (0,1). Shifting both to positions 1 and 2 gives (0,1) and (-1,0). Both dot products are zero."></p>
 <p><span class="math display">\tilde q_i^T\tilde k_j=q_i^T R((j-i)\theta)k_j.</span></p>
-<p>The <strong>positional factor</strong> uses offset <span class="math inline">j-i</span>; query/key content still matters.</p>
+<p>The position-dependent part uses the <strong>relative offset</strong> <span class="math inline">j-i</span>. The notebook rotates queries and keys this way, leaving values unchanged.</p>
 <div class="tr38-paper">
 <p>Jianlin Su et al.&nbsp;(2021), <a href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener"><em>RoFormer: Enhanced Transformer with Rotary Position Embedding</em></a>.</p>
 </div>
@@ -423,14 +351,13 @@ Peizhong Ju
 </section>
 <section id="layer-normalization" class="slide level2 tr38-slide">
 <h2>Layer Normalization</h2>
-<p><strong>Layer normalization (LN)</strong> normalizes the features of <strong>one token vector</strong>, rather than averaging different sequence positions.</p>
-<p>For feature <span class="math inline">x_a</span>, let <span class="math inline">\mu</span> be the mean of that vector’s features and <span class="math inline">v</span> their mean squared deviation from <span class="math inline">\mu</span>:</p>
+<p><strong>Layer normalization (LN)</strong> uses the mean <span class="math inline">\mu</span> and variance <span class="math inline">v</span> of the features in <strong>one token vector</strong>, not of different tokens. For input feature <span class="math inline">x_a</span>:</p>
 <p><span class="math display">y_a=\gamma_a\frac{x_a-\mu}{\sqrt{v+\epsilon}}+\beta_a.</span></p>
-<p><span class="math inline">\gamma_a</span> and <span class="math inline">\beta_a</span> are learned scale and shift parameters; <span class="math inline">\epsilon&gt;0</span> is a small constant that prevents division by zero.</p>
-<p><img data-src="imgs/drawio/lec38/layernorm-example.png" class="tr38-normalization" alt="For vector (1,3), the feature mean is 2 and variance is 1. With unit scale, zero shift, and epsilon ignored only for hand arithmetic, normalization gives approximately (-1,1)."></p>
-<p>The example uses unit scales and zero shifts, ignoring <span class="math inline">\epsilon</span> only for hand arithmetic. Actual implementations retain it.</p>
+<p><span class="math inline">\gamma_a</span> and <span class="math inline">\beta_a</span> are a learned scale and shift. The small positive <span class="math inline">\epsilon</span> prevents division by zero.</p>
+<p><img data-src="imgs/drawio/lec38/layernorm-example.png" class="tr38-normalization" alt="For vector (1,3), the mean is 2 and the variance is 1. With unit scale, zero shift, and epsilon neglected for hand arithmetic, the output is approximately (-1,1)."></p>
+<p>For <span class="math inline">(1,3)</span>, subtract <span class="math inline">2</span> and divide by <span class="math inline">\sqrt{1+\epsilon}</span>. With unit scale and zero shift, this gives approximately <span class="math inline">(-1,1)</span>.</p>
 <aside class="notes">
-<p>For a d_e-feature vector, mu=(sum_a x_a)/d_e and v=(sum_a (x_a-mu)^2)/d_e. This is the population/biased variance, not the sample estimator with denominator d_e-1. LN computes these statistics separately for each token, in both training and inference. Learned scale and shift mean the final output need not itself have zero mean or unit variance. Reference: https://docs.pytorch.org/docs/stable/generated/torch.nn.LayerNorm.html.</p>
+<p>Variance here is the mean squared deviation from the mean, with denominator equal to the number of features. The notebook uses nn.LayerNorm, which retains epsilon and learns per-feature scale and shift. Different tokens are normalized separately, both during training and during generation.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -445,15 +372,15 @@ Peizhong Ju
 </section>
 <section id="transformer-block" class="slide level2 tr38-slide">
 <h2>A Complete Pre-LN Block</h2>
-<p><strong>Pre-LN</strong> means layer normalization comes <strong>before</strong> each attention or FFN operation. For input matrix <span class="math inline">X</span>, call the intermediate result <span class="math inline">U</span> and output <span class="math inline">Y</span>:</p>
+<p><strong>Pre-LN</strong> puts layer normalization before attention and the feedforward network (FFN). Each sublayer has its own skip connection.</p>
 <p><img data-src="imgs/drawio/lec38/pre-ln-block.png" class="tr38-block" alt="First residual stage: X passes through LN and causal MHA, then is added to the original X to form U. Second stage: U passes through LN and FFN, then is added to the original U to form Y. Each stage uses its own input on the skip path."></p>
 <p><span class="math display">\begin{aligned}
 U&amp;=X+\operatorname{MHA}_{\text{causal}}(\operatorname{LN}(X)),\\
 Y&amp;=U+\operatorname{FFN}(\operatorname{LN}(U)).
 \end{aligned}</span></p>
-<p>LN and FFN act on each column; causal MHA mixes allowed columns. Stack several blocks to build the model.</p>
+<p><span class="math inline">X</span> is the input, <span class="math inline">U</span> the result after attention, and <span class="math inline">Y</span> the block output. Stack several blocks to build the model.</p>
 <aside class="notes">
-<p>Both additions preserve the embedding dimension. The second residual uses U, not the original X, which is why the equations name the intermediate explicitly. The MHA function here includes its learned projections, concatenation, output projection, and causal mask. LN has separate learned parameters at the two sites. A common decoder-only pre-LN model has another final LN before its output head. In the original post-LN Transformer, normalization follows each residual sum: U=LN(X+MHA(X)), Y=LN(U+FFN(U)). This lecture illustrates one common block layout, not every architecture.</p>
+<p>Both additions preserve the embedding dimension. The second skip path uses U, not X. MHA is multi-head attention; it includes the causal mask here. Layer normalization also learns a scale and shift for each feature. The figure shows a common pre-LN block; the notebook uses a small variant in which only the query input is normalized at the attention step. The notebook still has both skip connections and normalizes before the FFN.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -468,11 +395,11 @@ Y&amp;=U+\operatorname{FFN}(\operatorname{LN}(U)).
 </section>
 <section id="next-token-head" class="slide level2 tr38-slide">
 <h2>From the Final Vector to a Token</h2>
-<p><strong>Inference</strong> uses a trained model without updating its parameters. Let <span class="math inline">h_n</span> be the final normalized representation at the <strong>last prefix position</strong>, after all blocks.</p>
+<p><strong>Inference</strong> uses the trained model without updating it. For a prefix of <span class="math inline">n</span> tokens, let <span class="math inline">h_n</span> be the representation of the <strong>last token</strong> after all blocks.</p>
 <p>The <strong>vocabulary</strong> is the set of output tokens. An output head produces <strong>logits</strong>, unnormalized scores for those tokens:</p>
 <p><span class="math display">\ell=W_{\text{vocab}}h_n+b,\qquad p=\operatorname{softmax}(\ell).</span></p>
-<p><img data-src="imgs/drawio/lec38/output-distribution.png" class="tr38-output" alt="A toy three-token output head assigns logits log 4, log 2, and 0 to blue, gray, and green. Softmax gives probabilities 4/7,2/7,1/7, approximately 0.571,0.286,0.143."></p>
-<p><span class="math inline">W_{\text{vocab}}</span> and <span class="math inline">b</span> are learned weights and biases. These probabilities are over <strong>vocabulary tokens</strong>, not attention’s context positions.</p>
+<p><img data-src="imgs/drawio/lec38/output-distribution.png" class="tr38-output" alt="The final vector, h sub n, is projected to logits log 4, log 2, and 0 for blue, gray, and green. Softmax gives probabilities 4/7, 2/7, and 1/7."></p>
+<p><span class="math inline">W_{\text{vocab}}</span> and <span class="math inline">b</span> are the output weights and bias. The notebook reuses its token embeddings as the output weights, with no bias. Softmax here runs over <strong>vocabulary tokens</strong>.</p>
 <aside class="notes">
 <p>The three-token vocabulary and logits are constructed examples. The complete model produces h_n; a single attention-head output should not be presented as the whole final language-model state. Some models tie output weights to the token embedding matrix, but that is optional, not a requirement of attention. The softmax here runs over vocabulary entries, unlike the column-wise context-position softmax. Logarithms in the toy logits are natural logs: exp(log 4)=4, exp(log 2)=2, and exp(0)=1.</p>
 <style type="text/css">
@@ -493,37 +420,12 @@ Y&amp;=U+\operatorname{FFN}(\operatorname{LN}(U)).
 <p><span class="math display">p_i(T)=\frac{\exp(\ell_i/T)}{\sum_j\exp(\ell_j/T)},\qquad T&gt;0.</span></p>
 <p>Using the same toy logits <span class="math inline">(\log4,\log2,0)</span> for <code>blue</code>, <code>gray</code>, and <code>green</code>:</p>
 <p><img data-src="imgs/drawio/lec38/temperature-distributions.png" class="tr38-temperature" alt="Three proportional bars show blue,gray,green probabilities. At T=0.5: 0.762,0.190,0.048. At T=1: 0.571,0.286,0.143. At T=2: 0.453,0.320,0.227."></p>
-<p>Lower <span class="math inline">T</span> sharpens; higher <span class="math inline">T</span> flattens. <strong>Greedy decoding</strong> chooses a highest-scoring token instead of sampling.</p>
+<p>Lower <span class="math inline">T</span> puts more probability on high-scoring tokens. Higher <span class="math inline">T</span> spreads probability more evenly. <strong>Greedy decoding</strong> picks a highest-scoring token without sampling.</p>
 <div class="takeaway">
-<p>Low positive temperature still allows randomness. It does not change learned weights or guarantee correctness.</p>
+<p>The notebook uses <span class="math inline">T=0.7</span>. It samples a token, appends it to the prefix, then uses the enlarged prefix to predict again.</p>
 </div>
 <aside class="notes">
-<p>The bars use unrounded probabilities; labels round to three decimals. At T=0.5 the unnormalized masses are 16,4,1; at T=2 they are 2,sqrt(2),1. Positive temperature preserves logit ranking. As T approaches zero a unique maximum gets probability approaching one; ties require care. Software may treat T=0 as a special greedy option, but it is not a valid substitution into this formula. Higher temperature is not a guarantee of useful creativity or factuality.</p>
-<style type="text/css">
-        span.MJX_Assistive_MathML {
-          position:absolute!important;
-          clip: rect(1px, 1px, 1px, 1px);
-          padding: 1px 0 0 0!important;
-          border: 0!important;
-          height: 1px!important;
-          width: 1px!important;
-          overflow: hidden!important;
-          display:block!important;
-      }</style></aside>
-</section>
-<section id="top-k" class="slide level2 tr38-slide">
-<h2>Top-k Sampling Removes Candidates</h2>
-<p><strong>Top-k sampling</strong> keeps the <span class="math inline">k</span> highest-scoring vocabulary tokens, removes the others, and <strong>renormalizes</strong> the remaining probabilities so they sum to <span class="math inline">1</span>.</p>
-<p>For <span class="math inline">T=1</span> and <span class="math inline">k=2</span>, retain <code>blue</code> and <code>gray</code> from the same toy distribution:</p>
-<p><img data-src="imgs/drawio/lec38/top-k-sampling.png" class="tr38-top-k" alt="The full distribution has blue 4/7,gray 2/7,green 1/7. Blue and gray are marked Keep, while green is marked Remove. Renormalization will redistribute the retained probability mass."></p>
-<div class="question">
-<p>What are the new probabilities? What happens when <span class="math inline">k=1</span>?</p>
-</div>
-<div class="fragment takeaway">
-<p><span class="math inline">p'(\text{blue})=(4/7)/(6/7)=2/3</span>, <span class="math inline">p'(\text{gray})=1/3</span>, and <span class="math inline">p'(\text{green})=0</span>. With <span class="math inline">k=1</span>, only one top token remains: greedy decoding, after resolving any tie.</p>
-</div>
-<aside class="notes">
-<p>The figure displays the filtering and retained mass, not the answer probabilities, until the answer reveal. One implementation sets excluded logits to -infinity before softmax. Lowercase k is the candidate cutoff, not the key matrix K. Positive temperature and top-k play different roles: one changes relative probabilities, the other changes the permitted set. This slide does not prescribe a universally best cutoff or temperature.</p>
+<p>At T=0.5 the unnormalized masses are 16,4,1. Positive temperature preserves logit ranking; it does not change learned parameters. Top-k sampling would additionally filter out all but the k highest-scoring tokens, which this notebook does not do.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -538,14 +440,14 @@ Y&amp;=U+\operatorname{FFN}(\operatorname{LN}(U)).
 </section>
 <section id="kv-cache" class="slide level2 tr38-slide">
 <h2>Reuse Keys and Values During Generation</h2>
-<p>A <strong>key-value (KV) cache</strong> stores earlier keys and values <strong>at each attention layer</strong>. With causal attention and fixed parameters, future tokens cannot change those earlier representations.</p>
-<p><img data-src="imgs/drawio/lec38/kv-cache.png" class="tr38-cache" alt="After processing prompt The sky is, a layer has three cached key-value pairs. When blue is appended, its new query reads the three old pairs plus its own new pair; the cache grows to four pairs."></p>
-<p><strong>Prefill</strong> processes the prompt once. Subsequent <strong>decode steps</strong> add a token, compute its new per-layer projections, and reuse cached earlier pairs.</p>
+<p>A <strong>key-value (KV) cache</strong> stores earlier keys and values at each attention layer. With a causal mask, adding a token cannot change those earlier representations.</p>
+<p><img data-src="imgs/drawio/lec38/kv-cache.png" class="tr38-cache" alt="After processing The sky is, a layer has three cached key-value pairs. Once blue is appended, its query reads the three stored pairs and its own new pair."></p>
+<p><strong>Prefill</strong> processes the prompt once. Each <strong>decode step</strong> processes the appended token and reuses the earlier pairs.</p>
 <div class="takeaway">
-<p>Caching avoids recomputing the old prefix. The new query still reads growing context, so cache memory and attention work per new token still grow with context length.</p>
+<p>The notebook recomputes the prefix for simplicity. A cache avoids that work, but each new query still reads the growing context.</p>
 </div>
 <aside class="notes">
-<p>The diagram follows one layer; every layer maintains its own cache. At a decode step the model computes the latest token’s representation through the layers and predicts the following token. Cached keys include the position transformation when the architecture uses it. For fixed head dimensions, dense single-query attention has work linear in the number of cached positions, and KV storage grows linearly with that number; total model cost also includes projections and FFNs. Cache validity assumes unchanged causal model, prefix, and position conventions. It is not a general reuse rule for bidirectional encoders. Reference: https://huggingface.co/docs/transformers/en/cache_explanation.</p>
+<p>The diagram shows one layer; each layer maintains its own cache. The cached keys already include the position transformation, when used. Dense attention with one new query still scales linearly with the number of cached positions, as does the cache size. Caching cannot make autoregressive tokens independent.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -560,15 +462,15 @@ Y&amp;=U+\operatorname{FFN}(\operatorname{LN}(U)).
 </section>
 <section id="perplexity" class="slide level2 tr38-slide">
 <h2>Perplexity Checks Token Prediction</h2>
-<p><strong>Perplexity (PPL)</strong> measures prediction of the true tokens in <strong>held-out data</strong>, meaning data not used to fit the parameters. It exponentiates the average negative log probability:</p>
+<p><strong>Perplexity (PPL)</strong> measures next-token prediction on held-out text. It exponentiates the average negative log probability of the true next tokens:</p>
 <p><span class="math display">\operatorname{PPL}=\exp\!\left(-\frac1N\sum_{t=1}^N\log p(x_t\mid x_{&lt;t})\right).</span></p>
-<p>Here <span class="math inline">N</span> is the number of scored tokens, <span class="math inline">x_{&lt;t}</span> is their true earlier context, and <span class="math inline">\log</span> is the natural logarithm.</p>
-<p><img data-src="imgs/drawio/lec38/perplexity-example.png" class="tr38-perplexity" alt="With fixed prompt The sky, a toy model gives the true next token is probability 0.5 and then true token blue probability 0.25. The probability product for these two scored tokens is 0.125."></p>
+<p>Here <span class="math inline">N</span> counts scored tokens, <span class="math inline">x_t</span> is the true next token, and <span class="math inline">x_{&lt;t}</span> is its earlier context.</p>
+<p><img data-src="imgs/drawio/lec38/perplexity-example.png" class="tr38-perplexity" alt="Given the prompt The sky, the model assigns probability 0.5 to the next true token is, then 0.25 to blue given The sky is."></p>
 <div class="fragment takeaway">
-<p>For these two tokens, <span class="math inline">\operatorname{PPL}=(0.5\times0.25)^{-1/2}=\sqrt8\approx2.828</span>. Lower is better prediction on the <strong>same data and tokenization</strong>, not proof of factual correctness.</p>
+<p>For these two targets, <span class="math inline">\operatorname{PPL}=(0.5\times0.25)^{-1/2}=\sqrt8\approx2.828</span>. Lower is better on the <strong>same data and tokenization</strong>.</p>
 </div>
 <aside class="notes">
-<p>The prompt is a fixed condition and is not one of the two scored tokens. This scores an observed continuation, not the probability of a sampled answer. The true prefix includes is before scoring blue. Training uses the same likelihood principle; held-out evaluation tests generalization without parameter updates. Compared scores also need compatible context-window and evaluation protocols. Reference: https://huggingface.co/docs/transformers/en/perplexity. BLEU and ROUGE are other task-specific text metrics; this concise lecture focuses on next-token likelihood rather than introducing their detailed definitions.</p>
+<p>The prompt itself is not scored. The second prediction conditions on the true token is, not a token sampled by the model. Perplexity exponentiates the same kind of negative log probability used in the notebook. For standard text perplexity, average over real target tokens rather than padding. It does not measure factual correctness or the overall quality of generated reviews.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -583,15 +485,15 @@ Y&amp;=U+\operatorname{FFN}(\operatorname{LN}(U)).
 </section>
 <section id="vision-transformer" class="slide level2 tr38-slide">
 <h2>Image Patches Can Be Tokens</h2>
-<p>A <strong>Vision Transformer (ViT)</strong> represents an image as a sequence of small <strong>patches</strong>, rectangular image regions, rather than word IDs.</p>
-<p><img data-src="imgs/drawio/lec38/image-patches.png" class="tr38-patches" alt="A toy eight-by-eight grayscale image is split into four four-by-four patches. Each patch contains sixteen pixel values, flattened into a vector and projected to an eight-feature token. Position information is added before Transformer processing."></p>
-<p>For this <span class="math inline">8\times8</span> grayscale image, <span class="math inline">4\times4</span> patches give <strong>4 patch tokens</strong>. <strong>Flattening</strong> lists a patch’s <span class="math inline">16</span> pixel values in a fixed order. A learned linear projection maps each vector to <span class="math inline">8</span> features, then adds its position vector.</p>
-<p>An extra learned vector, the <strong>class token</strong>, can collect image information whose final representation is used for classification.</p>
+<p>A <strong>Vision Transformer (ViT)</strong> turns an image into a sequence of <strong>patches</strong>, small rectangular regions.</p>
+<p><img data-src="imgs/drawio/lec38/image-patches.png" class="tr38-patches" alt="A toy eight-by-eight grayscale image is split into four four-by-four patches. Each patch's sixteen pixels are flattened and projected to an eight-feature token. Position information is added."></p>
+<p>Here an <span class="math inline">8\times8</span> grayscale image gives four <span class="math inline">4\times4</span> patches. List the 16 pixels in each patch, project them to an 8-feature vector, and add position information so the model knows where the patch came from.</p>
+<p>An extra learned <strong>class token</strong> can collect information for image classification.</p>
 <div class="tr38-paper">
-<p>Alexey Dosovitskiy et al.&nbsp;(2020/2021), <a href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener"><em>An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale</em></a>.</p>
+<p>Alexey Dosovitskiy et al.&nbsp;(2020/2021), <a href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener"><em>An Image is Worth 16x16 Words</em></a>.</p>
 </div>
 <aside class="notes">
-<p>The bitmap is an invented teaching pattern, not a dataset image or trained model output. Grayscale means one pixel channel. With four non-overlapping 4-by-4 patches, each flattened patch has length 16; a projection to dimension 8 has weight shape 8 by 16, plus an 8-feature bias. Every patch uses the same learned projection. Positional vectors preserve spatial layout; a class token is an additional token, so this toy sequence would have five inputs if it includes that token. Original ViT uses an encoder with attention over the whole image, not a causal language-model mask. Its paper title’s 16x16 patch size is not the patch size of our toy example.</p>
+<p>The bitmap is an invented example. The same projection is applied to each patch; the class token would be a fifth input. The original ViT uses an encoder that can attend to the whole image, not a left-to-right mask. The patch size in the paper title is not the patch size in this toy example.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -606,17 +508,17 @@ Y&amp;=U+\operatorname{FFN}(\operatorname{LN}(U)).
 </section>
 <section id="diffusion-transformer" class="slide level2 tr38-slide">
 <h2>Diffusion Can Use a Transformer</h2>
-<p>A <strong>Diffusion Transformer (DiT)</strong> uses Transformer blocks as a <strong>denoiser</strong>, a model for iterative noise removal. It operates on patches of a <strong>latent</strong>, a compressed image representation.</p>
-<p><img data-src="imgs/drawio/lec38/diffusion-transformer.png" class="tr38-diffusion" alt="Noisy latent patches enter a Transformer denoiser conditioned on the current noise timestep and desired class label. A noise prediction is used by a sampler update to make a cleaner latent. Denoising repeats, and an image decoder converts the final latent to pixels."></p>
-<p><strong>Conditioning</strong> supplies extra information: the noise timestep and desired class label. Repeat sampler updates using predicted noise, then decode the final latent to pixels.</p>
+<p>A <strong>Diffusion Transformer (DiT)</strong> uses attention over patches of a <strong>latent</strong>, a compressed image representation, to predict noise during denoising.</p>
+<p><img data-src="imgs/drawio/lec38/diffusion-transformer.png" class="tr38-diffusion" alt="Noisy latent patches enter a Transformer denoiser conditioned on the noise timestep and class label. Its prediction is used by a sampler to make a cleaner latent. After repeated steps a decoder converts the latent to pixels."></p>
+<p><strong>Conditioning</strong> supplies the noise timestep and desired class. A sampler uses the noise prediction to update the latent, then repeats. An image decoder maps the final latent to pixels.</p>
 <div class="takeaway">
-<p>The denoiser mixes all image patches together; it does not generate words or patches left to right.</p>
+<p>The model attends across image patches at each denoising step, rather than generating patches left to right.</p>
 </div>
 <div class="tr38-paper">
 <p>William Peebles and Saining Xie (2022), <a href="https://arxiv.org/abs/2212.09748" target="_blank" rel="noopener"><em>Scalable Diffusion Models with Transformers</em></a>.</p>
 </div>
 <aside class="notes">
-<p>This is a simplified redrawing of the supplied DiT material. The original model predicts noise and a variance-related output in latent space. Conditioning enters its blocks through adaptive normalization and residual scaling; those details are not required to read the pipeline. A U-Net is another possible denoising backbone, using spatial downsampling/upsampling and skip connections rather than a sequence of patch-attention blocks. DiT does not replace the diffusion sampler or the image decoder. The original supplied architecture figure remains available at imgs/lec35/DiT_structure.png and is credited on the asset page. Do not infer that every current image-generation product uses this exact architecture.</p>
+<p>The Transformer is the denoiser, not the diffusion sampler or image decoder. The original model predicts noise and a variance-related output. Class conditioning is the setup in this example, not a requirement of every diffusion model.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -629,31 +531,28 @@ Y&amp;=U+\operatorname{FFN}(\operatorname{LN}(U)).
           display:block!important;
       }</style></aside>
 </section>
-<section id="quick-check" class="slide level2 tr38-slide">
-<h2>Quick Check</h2>
-<p><strong>1.</strong> Why mask scores before softmax, instead of just setting some final weights to zero?</p>
-<div class="fragment takeaway" data-fragment-index="0">
-<p>Allowed positions must still have weights summing to <span class="math inline">1</span>. Pre-softmax masking excludes future keys while normalizing the permitted ones.</p>
-</div>
-<p><strong>2.</strong> In the second residual stage, should the skip path add <span class="math inline">X</span> or the intermediate <span class="math inline">U</span>?</p>
-<div class="fragment takeaway" data-fragment-index="1">
-<p>Add <strong><span class="math inline">U</span></strong>: <span class="math inline">Y=U+\operatorname{FFN}(\operatorname{LN}(U))</span>.</p>
-</div>
-<p><strong>3.</strong> Does a KV cache make future autoregressive tokens independent?</p>
-<div class="fragment takeaway" data-fragment-index="2">
-<p>No.&nbsp;It reuses earlier calculations. The next distribution still depends on the actual prefix chosen so far.</p>
-</div>
-</section>
 <section id="takeaways" class="slide level2 tr38-slide">
-<h2>Takeaways</h2>
+<h2>Notebook: Generate Phone Reviews</h2>
 <p><img data-src="imgs/drawio/lec38/transformer-summary.png" class="tr38-summary" alt="Transformer components: heads mix context, masks restrict access, position signals locate tokens, and feedforward layers with normalization and residuals refine representations."></p>
+<p><a href="../code_and_homework/transformer_demo.html" target="_blank" rel="noopener">Open the phone-review notebook</a></p>
 <ul>
-<li><strong>Multiple heads</strong> learn separate query/key/value projections; concatenate, then project their outputs.</li>
-<li><strong>Causal masks</strong> protect next-token training; <strong>position signals</strong> encode location.</li>
-<li><strong>FFNs, residuals, and LN</strong> turn attention into stackable blocks.</li>
-<li><strong>Sampling settings</strong> change choices; <strong>KV caches</strong> reuse earlier work.</li>
-<li><strong>ViT and DiT</strong> apply Transformer computations to image patches.</li>
+<li><strong>Prepare a batch:</strong> find the shifted targets and the causal and padding masks.</li>
+<li><strong>Trace one block:</strong> locate where queries and keys rotate and where the two skip connections add the inputs back.</li>
+<li><strong>Generate a review:</strong> compare continuations of “i love” and “not worth”. Then vary the temperature for one fixed prompt.</li>
 </ul>
+<aside class="notes">
+<p>The notebook has saved training output and generated reviews, so the walkthrough does not require sitting through all four training epochs. The model generates review text; it does not predict star ratings or classify sentiment.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 <p><a href="../asset_credits.html#lec38" class="asset-credit-link" target="_blank" rel="noopener">Asset credits</a></p>
 
 

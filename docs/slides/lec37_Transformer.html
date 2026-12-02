@@ -259,7 +259,7 @@ X=\begin{bmatrix}1&amp;1&amp;1\\1&amp;0&amp;1\end{bmatrix}\text{ in this example
 <section id="projections" class="slide level2 att37-slide">
 <h2>Learned Projections Create Q, K, and V</h2>
 <p>Let <span class="math inline">X\in\mathbb R^{d_e\times n}</span> contain the <strong>context</strong> vectors to read, and <span class="math inline">X_Q\in\mathbb R^{d_e\times m}</span> the vectors making <span class="math inline">m</span> queries. A <strong>linear projection</strong> multiplies vectors by a learned matrix.</p>
-<p><img data-src="imgs/drawio/lec37/learned-projections.png" class="att37-projections" alt="Context X is multiplied by separate learned matrices W_K and W_V to produce keys K and values V. Query inputs X_Q are multiplied by W_Q to produce queries Q."></p>
+<p><img data-src="imgs/drawio/lec37/learned-projections.png" class="att37-projections" alt="Separate learned matrices, W sub K and W sub V, project the context into keys and values. W sub Q projects the query inputs into queries."></p>
 <p><span class="math display">K=W_KX,\qquad Q=W_QX_Q,\qquad V=W_VX.</span></p>
 <p>Keys and queries have <span class="math inline">d_k</span> features so they can be compared. Values have <span class="math inline">d_v</span> features; <span class="math inline">d_v</span> need not equal <span class="math inline">d_k</span>.</p>
 <aside class="notes">
