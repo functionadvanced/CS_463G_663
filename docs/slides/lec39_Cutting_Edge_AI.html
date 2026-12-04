@@ -359,37 +359,12 @@ B=\begin{bmatrix}2\\1\end{bmatrix}.</span></p>
 <h2>Tools, Skills, and Agents</h2>
 <p>A <strong>tool</strong> is a callable operation. A <strong>skill</strong> packages reusable instructions for a kind of task. An <strong>agent</strong> uses a model to choose actions, observe results, and decide what to do next.</p>
 <p><img data-src="imgs/drawio/lec39/tools-skills-agent.png" class="front39-roles" alt="For the lecture-search app, a tool searches notes, a skill describes the search-cite-build-test procedure, and an agent decides which action to take after seeing the current results."></p>
-<p>For example, <code>search_notes("RoPE")</code> is one tool call. A search-and-cite skill describes <strong>how</strong> to use that result; the agent may notice a missing citation and request a revision.</p>
+<p>For example, <code>search_notes("RoPE")</code> is a tool call. A <a href="https://agentskills.io/specification" target="_blank" rel="noopener">skill package</a> uses <code>SKILL.md</code> to explain when to search and how to cite the result. The agent decides what to do next.</p>
 <div class="takeaway">
-<p>A tool is an operation, a skill is procedural guidance, and an agent chooses actions. None of these names alone guarantees correct behavior.</p>
+<p>Loading a skill supplies guidance. It does not change the model’s weights or grant new permissions.</p>
 </div>
 <aside class="notes">
-<p>The exact boundaries vary across products. Here an agent is a model-driven action/observation loop, not necessarily an autonomous process with unlimited privileges. The tool function is hypothetical. Skills can include code or templates, but instructions and scripts still need an execution environment and permissions. The following slides distinguish the model’s proposed actions from the runtime that executes them.</p>
-<style type="text/css">
-        span.MJX_Assistive_MathML {
-          position:absolute!important;
-          clip: rect(1px, 1px, 1px, 1px);
-          padding: 1px 0 0 0!important;
-          border: 0!important;
-          height: 1px!important;
-          width: 1px!important;
-          overflow: hidden!important;
-          display:block!important;
-      }</style></aside>
-</section>
-<section id="skill-package" class="slide level2 front39-slide">
-<h2>A Reusable Skill Package</h2>
-<p>In the <strong>Agent Skills</strong> format, a skill is a folder containing <code>SKILL.md</code>: its name, description, and task instructions. It can also contain scripts, examples, or templates.</p>
-<p><img data-src="imgs/drawio/lec39/skill-package.png" class="front39-skill" alt="A hypothetical course-search skill folder contains SKILL.md instructions, a reference example, and an optional test script. Its procedure is read notes, cite sources, build a page, and test the result."></p>
-<p><strong>Context</strong> is the information currently supplied to the model. Compatible agents can first read skill summaries, then load full instructions when relevant. Those instructions still become part of the model’s context.</p>
-<div class="takeaway">
-<p>A skill does not retrain the model or grant new permissions. It makes a procedure reusable.</p>
-</div>
-<div class="front39-paper">
-<p><a href="https://agentskills.io/home" target="_blank" rel="noopener">Agent Skills format and loading model</a>.</p>
-</div>
-<aside class="notes">
-<p>The illustrated files are an example package, not files created by this lecture. The open format supports optional scripts, references, and assets. Products differ in how they discover and activate skills. Loading a relevant procedure on demand can avoid including every full procedure at startup, but activated instructions do occupy context; do not claim that skills remove procedural knowledge from the prompt entirely. Skill files, especially executable scripts, should be reviewed before use.</p>
+<p>The tool function is hypothetical. In the Agent Skills format, the folder contains a SKILL.md with a name, description, and instructions, and may also contain scripts, references, or templates. A compatible agent can scan descriptions first and load the relevant instructions on demand. Those instructions then become part of the model’s context: information supplied for the current task. Review bundled scripts before running them; normal permissions still apply.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -690,21 +665,6 @@ B=\begin{bmatrix}2\\1\end{bmatrix}.</span></p>
           display:block!important;
       }</style></aside>
 </section>
-<section id="quick-check" class="slide level2 front39-slide">
-<h2>Quick Check</h2>
-<p><strong>1.</strong> The course schedule changes. Must we retrain a LoRA adapter?</p>
-<div class="fragment takeaway" data-fragment-index="0">
-<p>No.&nbsp;Retrieve the current schedule and cite it. Changed facts do not automatically require changed weights.</p>
-</div>
-<p><strong>2.</strong> A skill tells an agent to delete files outside the project. Does loading it grant that permission?</p>
-<div class="fragment takeaway" data-fragment-index="1">
-<p>No.&nbsp;A skill supplies guidance, not authority. Runtime permissions and user approval still control actions.</p>
-</div>
-<p><strong>3.</strong> A system passes <span class="math inline">80\%</span> of a task set. Is that enough to deploy it?</p>
-<div class="fragment takeaway" data-fragment-index="2">
-<p>Not by itself. Inspect the failures, permission behavior, test coverage, and consequences for the intended use.</p>
-</div>
-</section>
 <section id="takeaways" class="slide level2 front39-slide">
 <h2>Takeaways</h2>
 <p><img data-src="imgs/drawio/lec39/system-summary.png" class="front39-summary" alt="Three layers of an AI system: adapt or inform the model, connect skills and tools, then enforce controls and evaluate outcomes."></p>
@@ -717,6 +677,19 @@ B=\begin{bmatrix}2\\1\end{bmatrix}.</span></p>
 <div class="takeaway">
 <p>Ask what changes: <strong>weights, context, available actions, or the checks around the system?</strong></p>
 </div>
+<aside class="notes">
+<p>Optional closing questions: (1) The schedule changes. Must we retrain a LoRA adapter? No: retrieve the current schedule and cite it. (2) A skill requests an action outside the project’s permissions. Does loading the skill authorize it? No: the runtime must enforce permissions. (3) A system passes 80 percent of tasks. Is that enough to deploy it? Not by itself: examine the failures, permission behavior, test coverage, and consequences of mistakes.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 <p><a href="../asset_credits.html#lec39" class="asset-credit-link" target="_blank" rel="noopener">Asset credits</a></p>
 
 

@@ -380,17 +380,17 @@ Peizhong Ju
 <tbody>
 <tr class="odd">
 <td><strong>Action tokens</strong></td>
-<td>Split a motion range into bins and predict a token for each chosen bin. Decode the tokens back into numbers.</td>
+<td>For each command component, predict a token for a <strong>bin</strong> (a small range), then decode it to a command value.</td>
 <td>Autoregressive next-token prediction, but the tokens stand for robot commands.</td>
 </tr>
 <tr class="even">
 <td><strong>Continuous actions</strong></td>
-<td>Predict or sample real-valued sequences of motion commands.</td>
+<td>Predict or sample real-valued motion commands without choosing bins first.</td>
 <td>A generative model can sample a short movement sequence instead of an image.</td>
 </tr>
 </tbody>
 </table>
-<p>For example, one action token might stand for the <strong>2 cm right</strong> bin. A continuous model can instead represent intermediate values like <strong>2.3 cm</strong> before the controller applies its own limits.</p>
+<p>For example, one token might decode to <strong>2 cm right</strong>. A continuous model can output <strong>2.3 cm right</strong> without choosing a bin first.</p>
 <aside class="notes">
 <p>Bins and units here are illustrative. The original RT-2 and OpenVLA discretize action dimensions and use token prediction; those action tokens are not prose directions. Other systems can output continuous values with regression, diffusion, or flow matching. Flow matching learns updates that transform a noise sample toward plausible actions conditioned on the observation. It is one way to generate continuous commands; it is not required for all VLAs.</p>
 <style type="text/css">
@@ -407,7 +407,7 @@ Peizhong Ju
 </section>
 <section id="closed-loop" class="slide level2 robot40-slide">
 <h2>Predict a Chunk, Then Look Again</h2>
-<p>An <strong>action chunk</strong> is a short sequence predicted together. A robot can execute part of the chunk, take a new observation, and predict again.</p>
+<p>An <strong>action chunk</strong> is a short sequence predicted together, using either action format. A robot can execute part of the chunk, take a new observation, and predict again.</p>
 <p><img data-src="imgs/drawio/lec40/replan-loop.png" class="robot40-loop" alt="The policy observes the table, predicts four actions, executes only the first two, and takes a fresh observation before planning again. The last two actions are replaced by a new prediction."></p>
 <div class="takeaway">
 <p>This is <strong>closed-loop control</strong>: what happens after acting informs the next prediction. If the block slips, the next action should reflect where it actually is.</p>
@@ -485,7 +485,7 @@ Peizhong Ju
 <tbody>
 <tr class="odd">
 <td><strong>RT-2</strong></td>
-<td><a href="https://robotics-transformer2.github.io/videos/demos/pick_extinct_animal.mp4" target="_blank" rel="noopener">Pick up the extinct animal (2.4&nbsp;s)</a></td>
+<td><a href="https://robotics-transformer2.github.io/videos/demos/pick_extinct_animal.mp4" target="_blank" rel="noopener">Pick up the extinct animal (2.5&nbsp;s)</a></td>
 <td>The robot picks the dinosaur even though the instruction never says “dinosaur.”</td>
 </tr>
 <tr class="even">
@@ -591,7 +591,7 @@ Peizhong Ju
 <ul>
 <li>A VLA turns a visual observation and an instruction into robot actions.</li>
 <li>Demonstrations pair observations with commands, teaching how to act as well as what to recognize.</li>
-<li>Action tokens and continuous action chunks are two possible output designs.</li>
+<li>Actions can be tokenized or continuous. Either format can be used for one action or a chunk.</li>
 <li>A real robot needs fresh feedback, an appropriate controller, and independent safety checks.</li>
 </ul>
 <p><a href="../asset_credits.html#lec40" class="asset-credit-link" target="_blank" rel="noopener">Asset credits</a></p>
