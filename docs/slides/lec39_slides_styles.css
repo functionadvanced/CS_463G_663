@@ -36,3 +36,49 @@
 .reveal section.front39-slide .front39-json h3 { font-size: 0.85em; }
 .reveal section.front39-slide .front39-json pre { font-size: 0.58em; line-height: 1.35; }
 .reveal section.front39-slide .front39-json .column > p { font-size: 0.85em; }
+
+.reveal section.front39-slide h2:has(.front39-title-icon) {
+  align-items: center;
+  display: flex;
+  gap: 0.32em;
+  max-width: 100%;
+}
+.reveal section.front39-slide img.front39-title-icon {
+  flex: 0 0 44px;
+  height: 44px;
+  margin: 0;
+  width: 44px;
+}
+.reveal section.front39-slide .front39-concepts {
+  margin: 0.55em 0 0.7em;
+}
+.reveal section.front39-slide .front39-concepts .column {
+  box-sizing: border-box;
+  font-size: 0.88em;
+  padding: 0 0.25em;
+}
+.reveal section.front39-slide .front39-concepts h3 {
+  margin: 0.5em 0 0.35em;
+}
+.reveal section.front39-slide img.front39-concept-icon {
+  height: 76px;
+  margin: 0 auto 0.4em;
+  width: 76px;
+}
+.reveal section.front39-slide .front39-icon-list > p {
+  align-items: center;
+  display: grid;
+  gap: 0.55em;
+  grid-template-columns: 44px minmax(0, 1fr);
+  margin: 0.6em 0;
+}
+.reveal section.front39-slide img.front39-row-icon {
+  height: 44px;
+  margin: 0;
+  max-height: none;
+  max-width: none;
+  width: 44px;
+}
+.reveal section.front39-slide .front39-recap > p {
+  margin: 0.8em 0;
+}
