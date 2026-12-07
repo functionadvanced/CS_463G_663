@@ -167,10 +167,10 @@ Peizhong Ju
 <section id="tabletop-task" class="slide level2 robot40-slide">
 <h2>From a Request to Robot Motion</h2>
 <p><strong>Request:</strong> “Put the red block in the tray.”</p>
-<p>A <strong>vision-language-action model (VLA)</strong> uses visual observations and a language instruction to predict actions for a robot.</p>
+<p>A <strong>vision-language-action model (VLA)</strong> takes <strong>what the robot sees</strong> and <strong>what it is asked to do</strong>, then predicts robot commands.</p>
 <p><img data-src="imgs/drawio/lec40/tabletop-task.png" class="robot40-scene" alt="Schematic overhead camera view of a tabletop with a blue block, a red block, the robot gripper, and an empty tray."></p>
 <div class="takeaway">
-<p>A <strong>vision-language model (VLM)</strong> might describe the scene. The VLA’s job is to produce actions that change it.</p>
+<p>A <strong>vision-language model (VLM)</strong> can answer “Where is the red block?” A VLA must also predict how the robot should move.</p>
 </div>
 <aside class="notes">
 <p>This running example is a constructed classroom scene, not a photo, robot deployment, or benchmark. The camera can see both blocks and the tray. The instruction identifies the object by color. The robot has a simple gripper and the tray is within its workspace. A VLM can also propose plans or be paired with a separate control policy; the distinction here is the output of the model being discussed.</p>
@@ -188,9 +188,9 @@ Peizhong Ju
 </section>
 <section id="vla-policy" class="slide level2 robot40-slide">
 <h2>What the Policy Takes In</h2>
-<p>A <strong>policy</strong> maps what the robot observes and what it is asked to do to an action. This policy uses images, text, and, in some designs, measurements of the robot itself.</p>
+<p>A <strong>policy</strong> is the rule or model that chooses actions. Its inputs are the camera image, the instruction, and sometimes <strong>robot state</strong>, such as gripper opening or joint positions.</p>
 <p><img data-src="imgs/drawio/lec40/vla-policy.png" class="robot40-flow" alt="Camera frames, instruction tokens, and optional gripper or joint measurements feed a model. The model uses that context to predict a motion command and a gripper command."></p>
-<p><strong>Grounding</strong> means linking a phrase to something in the scene. Here, “red block” identifies a particular object and “the tray” identifies its destination.</p>
+<p><strong>Grounding</strong> links words to the scene: “red block” selects the object; “tray” selects its destination.</p>
 <aside class="notes">
 <p>The diagram is a common teaching abstraction, not a universal VLA architecture. An image encoder converts pixels into features. A vision-language backbone, the core network that processes those features and the instruction tokens, supplies context for action prediction. The optional robot measurements are often called proprioception. Some models observe only an image and a prompt, while others use multiple cameras, robot state, or an observation history.</p>
 <style type="text/css">
@@ -205,9 +205,31 @@ Peizhong Ju
           display:block!important;
       }</style></aside>
 </section>
+<section id="vla-structure" class="slide level2 robot40-slide">
+<h2>Inside a Typical VLA</h2>
+<p>An <strong>encoder</strong> turns inputs into <strong>feature vectors</strong>, numeric representations of their content. A shared <strong>backbone</strong> combines the visual and language features.</p>
+<p><img data-src="imgs/drawio/lec40/vla-structure.png" class="robot40-structure" alt="Camera pixels enter a vision encoder, while instruction words enter text embeddings. Their feature vectors enter a shared Transformer backbone, followed by an action head that predicts command values or action tokens."></p>
+<p>The <strong>action head</strong> is the output module. It produces action tokens or numeric values, not an explanation of the scene.</p>
+<div class="takeaway">
+<p><strong>Encode the inputs, combine their information, predict a command.</strong> A separate controller makes the robot execute that command.</p>
+</div>
+<aside class="notes">
+<p>This is a simplified pattern, not a single mandatory VLA architecture. A visual projector often maps vision features into the language model’s embedding space, as in OpenVLA. That projection is grouped into the vision path here. The action head may reuse a language model’s vocabulary projection for action tokens; it need not be a separately initialized neural network. Other architectures add a continuous-action module, as Pi-zero does. Optional robot-state inputs and observation history are omitted from this schematic but remain possible inputs to the policy. The controller, motors, and sensors are outside this model diagram.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
 <section id="action-interface" class="slide level2 robot40-slide">
 <h2>An Action Is a Command, Not a Sentence</h2>
-<p>The <strong>action space</strong> specifies the commands the robot can accept. Suppose our tabletop robot is already holding the red block. A small action could be:</p>
+<p>The <strong>action space</strong> defines the commands a robot accepts. Suppose the <strong>gripper</strong>, its grasping tool, already holds the red block:</p>
 <table class="caption-top">
 <thead>
 <tr class="header">
@@ -234,9 +256,9 @@ Peizhong Ju
 </tr>
 </tbody>
 </table>
-<p>A <strong>controller</strong> moves the robot toward the requested position. The numbers only make sense with the agreed units and directions for this robot.</p>
+<p>A <strong>controller</strong> translates this command into motor movements, using feedback from the robot. The policy and controller must agree on units and directions.</p>
 <div class="takeaway">
-<p>Writing “move right” is not enough. The policy output and controller must agree on what movement the command means.</p>
+<p>The VLA predicts <strong>what motion to request</strong>; the controller manages <strong>how the robot carries it out</strong>.</p>
 </div>
 <aside class="notes">
 <p>Right and forward are defined in a fixed tabletop frame in this invented command. This is not an executable command or a complete real-world action vector. Depending on the robot, the interface can instead use joint positions, target poses, or changes in position and orientation. The controller translates the agreed command into lower-level movements. A different gripper, coordinate frame, or action scale can prevent direct reuse of the policy.</p>
@@ -255,7 +277,7 @@ Peizhong Ju
 <section id="demonstrations" class="slide level2 robot40-slide">
 <h2>Learning from Demonstrations</h2>
 <p>In <strong>imitation learning</strong>, the robot learns from examples of how to do the task. A human can supply demonstrations by <strong>teleoperation</strong>, or controlling the robot remotely.</p>
-<p>A <strong>trajectory</strong> records what the robot saw and what the operator did, in order:</p>
+<p>A <strong>trajectory</strong> is a time-ordered recording of observations and actions. Keep the instruction with it:</p>
 <table class="caption-top">
 <thead>
 <tr class="header">
@@ -295,30 +317,9 @@ Peizhong Ju
           display:block!important;
       }</style></aside>
 </section>
-<section id="build-from-scratch" class="slide level2 robot40-slide">
-<h2>Build and Train a VLA from Scratch</h2>
-<p>Choose a robot and its command format. Record what it saw, the instruction it received, and the action the operator took. The <strong>action head</strong> turns the combined vision and language features into a robot command.</p>
-<p><img data-src="imgs/drawio/lec40/build-from-scratch.png" class="robot40-build" alt="A recorded demonstration provides a camera image and instruction to image and text encoders, a transformer, and an action head. The head's predicted command is compared with the recorded expert command, and the imitation loss updates the trainable weights."></p>
-<div class="takeaway">
-<p><strong>From scratch:</strong> start with random weights and learn from the recorded examples. In practice, many VLAs start with a pretrained vision-language model and adapt it to predict actions.</p>
-</div>
-<aside class="notes">
-<p>This is one typical supervised recipe for a small, task-specific policy, not a claim that these research models train entirely from scratch. An image encoder and text tokenization produce inputs for a transformer; optional measurements such as gripper position can be encoded alongside them. The action head can predict discrete action tokens or continuous commands. The imitation loss measures how well the prediction matches the recorded action; for example, use cross-entropy for action bins. Backpropagation updates the trainable weights. Use new scenes and full rollouts for evaluation after training, before sending commands to a real robot. Pretrained backbones reuse visual and language representations but still need robot action data.</p>
-<style type="text/css">
-        span.MJX_Assistive_MathML {
-          position:absolute!important;
-          clip: rect(1px, 1px, 1px, 1px);
-          padding: 1px 0 0 0!important;
-          border: 0!important;
-          height: 1px!important;
-          width: 1px!important;
-          overflow: hidden!important;
-          display:block!important;
-      }</style></aside>
-</section>
 <section id="pretraining" class="slide level2 robot40-slide">
 <h2>What Can Pretraining Transfer?</h2>
-<p><strong>Pretraining</strong> learns a general representation before training on the target task. A pretrained VLM may already connect the phrase “red block” to the right region of an image.</p>
+<p><strong>Pretraining</strong> learns useful representations before robot-task training. A VLM may already recognize a red block, but that is not yet a grasping policy.</p>
 <table class="caption-top">
 <colgroup>
 <col style="width: 50%">
@@ -346,10 +347,31 @@ Peizhong Ju
 </tbody>
 </table>
 <div class="takeaway">
-<p>Recognizing an object and knowing how to move it are different skills. <strong>Fine-tuning</strong> continues training on examples from the robot task.</p>
+<p><strong>Fine-tuning</strong> continues training the pretrained model on robot demonstrations. Recognition can transfer; reliable motion still needs action data.</p>
 </div>
 <aside class="notes">
 <p>This distinction is a teaching example, not a guarantee that a pretrained model can identify every referred object or that all VLAs use the same training schedule. RT-2 trains on robot trajectories alongside vision-language examples; OpenVLA adapts a pretrained vision-language backbone using robot demonstrations. Language grounding may transfer across synonyms or familiar objects; good grasping and placement still depend on relevant robot data and testing.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="build-from-scratch" class="slide level2 robot40-slide">
+<h2>Train: Predict, Compare, Update</h2>
+<p>For behavior cloning, predict the recorded expert command. A <strong>loss</strong> measures the error; <strong>backpropagation</strong> computes gradients, and an optimizer updates the trainable weights.</p>
+<p><img data-src="imgs/drawio/lec40/build-from-scratch.png" class="robot40-build" alt="An image and instruction produce a predicted action. An imitation loss compares it with the recorded expert action. Dashed arrows update the trainable encoders, Transformer backbone, and action head."></p>
+<div class="takeaway">
+<p><strong>From scratch</strong> starts with random weights. Fine-tuning starts with pretrained weights. Both need examples of robot actions.</p>
+</div>
+<aside class="notes">
+<p>The diagram illustrates direct supervised action prediction. For binned commands, the loss can be cross-entropy over the correct action tokens; for direct real-valued predictions it can measure numeric error. Flow-based generators use a different imitation objective, introduced later. Trainable components depend on the fine-tuning configuration: dashed arrows indicate possible updates, not a requirement to update every parameter. A full practical recipe also specifies robot/action conventions, synchronizes observations with actions, separates training and held-out trajectories, and evaluates complete tasks. The recorded target is training information only; it is not supplied when the policy is used.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -366,31 +388,30 @@ Peizhong Ju
 <h2>Two Ways to Represent Actions</h2>
 <table class="caption-top">
 <colgroup>
-<col style="width: 25%">
-<col style="width: 35%">
-<col style="width: 38%">
+<col style="width: 32%">
+<col style="width: 67%">
 </colgroup>
 <thead>
 <tr class="header">
-<th>Approach</th>
-<th>What the model predicts</th>
-<th>Connection to earlier lectures</th>
+<th>Output design</th>
+<th>How a command is represented</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td><strong>Action tokens</strong></td>
-<td>For each command component, predict a token for a <strong>bin</strong> (a small range), then decode it to a command value.</td>
-<td>Autoregressive next-token prediction, but the tokens stand for robot commands.</td>
+<td>Divide each command component into <strong>bins</strong> (small ranges). Predict bin tokens, then <strong>decode</strong> them back into numeric commands.</td>
 </tr>
 <tr class="even">
 <td><strong>Continuous actions</strong></td>
-<td>Predict or sample real-valued motion commands without choosing bins first.</td>
-<td>A generative model can sample a short movement sequence instead of an image.</td>
+<td>Directly predict or sample real-valued commands, without first choosing a bin.</td>
 </tr>
 </tbody>
 </table>
-<p>For example, one token might decode to <strong>2 cm right</strong>. A continuous model can output <strong>2.3 cm right</strong> without choosing a bin first.</p>
+<p>For example, a token for the <strong>1.5-2.5 cm</strong> bin may decode to <strong>2 cm right</strong>. A continuous output could be <strong>2.3 cm right</strong>.</p>
+<div class="takeaway">
+<p>An action token represents a command component, not a sentence such as “move right.”</p>
+</div>
 <aside class="notes">
 <p>Bins and units here are illustrative. The original RT-2 and OpenVLA discretize action dimensions and use token prediction; those action tokens are not prose directions. Other systems can output continuous values with regression, diffusion, or flow matching. Flow matching learns updates that transform a noise sample toward plausible actions conditioned on the observation. It is one way to generate continuous commands; it is not required for all VLAs.</p>
 <style type="text/css">
@@ -407,13 +428,35 @@ Peizhong Ju
 </section>
 <section id="closed-loop" class="slide level2 robot40-slide">
 <h2>Predict a Chunk, Then Look Again</h2>
-<p>An <strong>action chunk</strong> is a short sequence predicted together, using either action format. A robot can execute part of the chunk, take a new observation, and predict again.</p>
+<p>An <strong>action chunk</strong> contains several future commands predicted before the next observation. It can use either output format.</p>
 <p><img data-src="imgs/drawio/lec40/replan-loop.png" class="robot40-loop" alt="The policy observes the table, predicts four actions, executes only the first two, and takes a fresh observation before planning again. The last two actions are replaced by a new prediction."></p>
 <div class="takeaway">
-<p>This is <strong>closed-loop control</strong>: what happens after acting informs the next prediction. If the block slips, the next action should reflect where it actually is.</p>
+<p>At <strong>inference</strong> (using the trained model), observe, predict, act, and observe again. This <strong>closed loop</strong> changes the next action, not normally the model’s weights.</p>
 </div>
 <aside class="notes">
-<p>The four predicted actions and two executed actions are illustrative. Actual prediction and execution horizons vary by system. The controller may have its own faster feedback loop while the VLA updates more slowly. Over a longer chunk, the model may be acting on stale visual information. More frequent observations improve opportunities to respond but do not guarantee recovery.</p>
+<p>The four predicted actions and two executed actions are illustrative. The unexecuted commands are discarded and replaced by a prediction based on the fresh observation. Generating an action chunk can involve autoregressive token decoding or continuous sampling; chunking does not necessarily mean a single neural-network pass. The controller may have its own faster feedback loop while the VLA updates more slowly. Longer execution without observation can leave the policy acting on stale information. More frequent observations do not guarantee recovery after a slip.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="flow-actions" class="slide level2 robot40-slide">
+<h2>How Pi-zero Generates an Action Chunk</h2>
+<p><strong>Pi-zero</strong> (<span class="math inline">\pi_0</span>) adds an <strong>action expert</strong>, a Transformer module for generating robot commands, to a pretrained VLM.</p>
+<p><img data-src="imgs/drawio/lec40/flow-action-chunk.png" class="robot40-flow-actions" alt="Image and language features plus robot state condition an action expert. It repeatedly updates a noisy action chunk, then outputs the final chunk. Only that final chunk is passed to the controller."></p>
+<p><strong>Flow matching</strong> trains the expert to predict updates that turn random noise into a plausible action chunk, given the scene and instruction.</p>
+<div class="takeaway">
+<p>Refinement happens <strong>inside the model</strong>, before robot motion. It changes the proposed actions, not the learned weights.</p>
+</div>
+<aside class="notes">
+<p>This is a conceptual sampling diagram for the original Pi-zero, not a literal layer-by-layer architecture. The expert receives the current noisy action chunk, a flow timestep indicating progress from noise to data, robot state, and visual/language context. Training uses a flow-matching objective on noisy versions of demonstrated action chunks; it is not next-token classification. During inference, a numerical sampler repeatedly applies the predicted updates while the weights stay fixed. Intermediate noise samples are not sent to motors. After the chunk is ready, normal checks and controller execution still apply. The number of solver steps and the physical action horizon are separate quantities.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -427,34 +470,39 @@ Peizhong Ju
       }</style></aside>
 </section>
 <section id="model-examples" class="slide level2 robot40-slide">
-<h2>Three Research Examples</h2>
-<table class="caption-top">
+<h2>RT-2, OpenVLA, and Pi-zero</h2>
+<table class="caption-top" style="width:100%;">
 <colgroup>
-<col style="width: 33%">
-<col style="width: 66%">
+<col style="width: 17%">
+<col style="width: 60%">
+<col style="width: 22%">
 </colgroup>
 <thead>
 <tr class="header">
 <th>Model</th>
-<th>What to notice</th>
+<th>Structure and training</th>
+<th>Actions</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><strong>RT-2</strong> (Zitkovich et al., 2023)</td>
-<td>Trains on both vision-language tasks and robot trajectories. Robot actions are represented as tokens.</td>
+<td><strong>RT-2</strong>, Robotics Transformer 2 (2023)</td>
+<td>Reuses a VLM; fine-tunes on robot trajectories <strong>and</strong> web vision-language tasks.</td>
+<td>Predicts bin tokens, then decodes commands.</td>
 </tr>
 <tr class="even">
-<td><strong>OpenVLA</strong> (Kim et al., 2024)</td>
-<td>Releases a pretrained action-token policy and tools for adapting it to robot tasks.</td>
+<td><strong>OpenVLA</strong> (2024)</td>
+<td>Vision encoder, projector, and language-model backbone; adapted using robot demonstrations. Open weights support further fine-tuning.</td>
+<td>Predicts bin tokens, then decodes commands.</td>
 </tr>
 <tr class="odd">
-<td><strong>Pi-zero</strong> (<span class="math inline">\pi_0</span>, Black et al., 2024)</td>
-<td>Uses flow matching to generate chunks of continuous robot actions.</td>
+<td><strong>Pi-zero</strong> (<span class="math inline">\pi_0</span>, 2024)</td>
+<td>Pretrained VLM plus a specialized action expert.</td>
+<td>Flow matching generates continuous action chunks.</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Flow matching</strong> learns how to turn noise into plausible actions through a series of small updates.</p>
+<p>The <strong>projector</strong> converts image features into input vectors the language model can read.</p>
 <div class="robot40-paper">
 <p><a href="https://proceedings.mlr.press/v229/zitkovich23a.html" target="_blank" rel="noopener">RT-2 paper</a>, <a href="https://arxiv.org/abs/2406.09246" target="_blank" rel="noopener">OpenVLA paper</a>, <a href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener">Pi-zero paper</a></p>
 </div>
@@ -589,11 +637,14 @@ Peizhong Ju
 <section id="takeaways" class="slide level2 robot40-slide">
 <h2>Takeaways</h2>
 <ul>
-<li>A VLA turns a visual observation and an instruction into robot actions.</li>
-<li>Demonstrations pair observations with commands, teaching how to act as well as what to recognize.</li>
-<li>Actions can be tokenized or continuous. Either format can be used for one action or a chunk.</li>
-<li>A real robot needs fresh feedback, an appropriate controller, and independent safety checks.</li>
+<li><strong>Structure:</strong> encoders and a backbone turn images and instructions into an action prediction.</li>
+<li><strong>Training:</strong> demonstrations teach the policy; the loss updates its trainable weights.</li>
+<li><strong>Use:</strong> predict commands, execute safely, observe again. No expert action is supplied.</li>
+<li><strong>Designs:</strong> RT-2/OpenVLA predict action tokens; Pi-zero generates continuous chunks.</li>
 </ul>
+<div class="takeaway">
+<p>Recognizing the right object, predicting a command, and safely executing it are <strong>different parts of the system</strong>.</p>
+</div>
 <p><a href="../asset_credits.html#lec40" class="asset-credit-link" target="_blank" rel="noopener">Asset credits</a></p>
 
 
