@@ -20,13 +20,16 @@
 .reveal section.robot40-slide .robot40-scene { max-height: 255px; }
 .reveal section.robot40-slide .robot40-flow { max-height: 260px; }
 .reveal section.robot40-slide .robot40-structure { max-height: 255px; }
-.reveal section.robot40-slide .robot40-flow-actions { max-height: 275px; }
+.reveal section.robot40-slide .robot40-flow-actions { max-height: 230px; }
 .reveal section.robot40-slide .robot40-loop { max-height: 260px; }
 .reveal section.robot40-slide .robot40-build { max-height: 320px; }
 .reveal section.robot40-slide .robot40-paper { font-size: 0.85em; }
+.reveal #flow-actions .robot40-paper { font-size: 0.66em; line-height: 1.2; }
+.reveal #flow-actions > p { margin: 0.25em 0; }
+.reveal #flow-actions > ul { margin-top: 0.2em; margin-bottom: 0.3em; }
 .reveal #video-demos td:first-child { white-space: nowrap; }
 .reveal #action-formats th:first-child { width: 24%; }
 .reveal #model-examples table { table-layout: fixed; width: 100%; }
 .reveal #model-examples th:nth-child(1) { width: 24%; }
-.reveal #model-examples th:nth-child(2) { width: 45%; }
-.reveal #model-examples th:nth-child(3) { width: 31%; }
+.reveal #model-examples th:nth-child(2) { width: 44%; }
+.reveal #model-examples th:nth-child(3) { width: 32%; }

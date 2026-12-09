@@ -448,15 +448,22 @@ Peizhong Ju
       }</style></aside>
 </section>
 <section id="flow-actions" class="slide level2 robot40-slide">
-<h2>How Pi-zero Generates an Action Chunk</h2>
-<p><strong>Pi-zero</strong> (<span class="math inline">\pi_0</span>) adds an <strong>action expert</strong>, a Transformer module for generating robot commands, to a pretrained VLM.</p>
-<p><img data-src="imgs/drawio/lec40/flow-action-chunk.png" class="robot40-flow-actions" alt="Image and language features plus robot state condition an action expert. It repeatedly updates a noisy action chunk, then outputs the final chunk. Only that final chunk is passed to the controller."></p>
-<p><strong>Flow matching</strong> trains the expert to predict updates that turn random noise into a plausible action chunk, given the scene and instruction.</p>
+<h2>Pi-zero: From Noise to Robot Commands</h2>
+<p><strong>Pi-zero</strong> (<span class="math inline">\pi_0</span>) is a <strong>robot-control VLA</strong> that generates continuous action chunks. It uses a pretrained VLM and an <strong>action expert</strong>, a Transformer that predicts corrections.</p>
+<p><img data-src="imgs/drawio/lec40/flow-action-chunk.png" class="robot40-flow-actions" alt="Start with random numbers representing a candidate action chunk. Given image and instruction features and robot state, the action expert predicts a correction. A sampler applies it, producing an updated chunk. That chunk returns to the expert for another correction."></p>
+<ul>
+<li><strong>Train (flow matching):</strong> learn corrections from noisy demonstration chunks.</li>
+<li><strong>Use (sampling):</strong> repeatedly apply corrections with the model’s weights fixed.</li>
+</ul>
+<p><strong>Toy final chunk (rightward motion):</strong> 2 cm, 1 cm, then hold.</p>
 <div class="takeaway">
-<p>Refinement happens <strong>inside the model</strong>, before robot motion. It changes the proposed actions, not the learned weights.</p>
+<p><strong>Refinement is internal.</strong> Execute only final checked commands.</p>
+</div>
+<div class="robot40-paper">
+<p>Kevin Black et al.&nbsp;(2024), <a href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener"><em><span class="math inline">\pi_0</span>: A Vision-Language-Action Flow Model for General Robot Control</em></a>.</p>
 </div>
 <aside class="notes">
-<p>This is a conceptual sampling diagram for the original Pi-zero, not a literal layer-by-layer architecture. The expert receives the current noisy action chunk, a flow timestep indicating progress from noise to data, robot state, and visual/language context. Training uses a flow-matching objective on noisy versions of demonstrated action chunks; it is not next-token classification. During inference, a numerical sampler repeatedly applies the predicted updates while the weights stay fixed. Intermediate noise samples are not sent to motors. After the chunk is ready, normal checks and controller execution still apply. The number of solver steps and the physical action horizon are separate quantities.</p>
+<p>The expert predicts a velocity or update direction; the sampler scales it by a numerical step size and adds it to the current candidate. That numerical operation is separate from the neural network prediction. The expert also receives a flow timestep indicating progress from noise toward action data, omitted from the diagram for clarity. Training uses interpolations between demonstration chunks and noise, with known update targets. The complete chunk’s values can change at each refinement step; these are not successive physical robot actions. The three-command example is invented and displays only horizontal motion; a real chunk includes other motion and gripper components. The original paper uses ten internal sampling steps, but that number is not the chunk length. Intermediate noise samples never go to motors. The feedback cycle from the preceding slide begins after the selected physical commands execute.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -471,43 +478,46 @@ Peizhong Ju
 </section>
 <section id="model-examples" class="slide level2 robot40-slide">
 <h2>RT-2, OpenVLA, and Pi-zero</h2>
-<table class="caption-top" style="width:100%;">
+<p><strong>Shared starting point:</strong> a pretrained VLM and robot demonstrations.</p>
+<table class="caption-top">
 <colgroup>
-<col style="width: 17%">
-<col style="width: 60%">
-<col style="width: 22%">
+<col style="width: 16%">
+<col style="width: 44%">
+<col style="width: 39%">
 </colgroup>
 <thead>
 <tr class="header">
 <th>Model</th>
-<th>Structure and training</th>
-<th>Actions</th>
+<th>How it is trained</th>
+<th>What it outputs</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><strong>RT-2</strong>, Robotics Transformer 2 (2023)</td>
-<td>Reuses a VLM; fine-tunes on robot trajectories <strong>and</strong> web vision-language tasks.</td>
-<td>Predicts bin tokens, then decodes commands.</td>
+<td><strong>RT-2</strong> (2023)</td>
+<td>Robot demonstrations <strong>and web vision-language examples</strong> together.</td>
+<td>Bin tokens decoded into a numeric command.</td>
 </tr>
 <tr class="even">
 <td><strong>OpenVLA</strong> (2024)</td>
-<td>Vision encoder, projector, and language-model backbone; adapted using robot demonstrations. Open weights support further fine-tuning.</td>
-<td>Predicts bin tokens, then decodes commands.</td>
+<td>Robot demonstrations; <strong>released weights</strong> allow further fine-tuning.</td>
+<td>Bin tokens decoded into a numeric command.</td>
 </tr>
 <tr class="odd">
 <td><strong>Pi-zero</strong> (<span class="math inline">\pi_0</span>, 2024)</td>
-<td>Pretrained VLM plus a specialized action expert.</td>
-<td>Flow matching generates continuous action chunks.</td>
+<td>Demonstrations train the VLM and action expert, with <strong>flow matching</strong> for actions.</td>
+<td>A continuous action chunk, refined from noise.</td>
 </tr>
 </tbody>
 </table>
-<p>The <strong>projector</strong> converts image features into input vectors the language model can read.</p>
+<div class="takeaway">
+<p><strong>RT-2 and OpenVLA:</strong> choose discrete action bins. <strong>Pi-zero:</strong> refine real-valued action chunks.</p>
+</div>
 <div class="robot40-paper">
 <p><a href="https://proceedings.mlr.press/v229/zitkovich23a.html" target="_blank" rel="noopener">RT-2 paper</a>, <a href="https://arxiv.org/abs/2406.09246" target="_blank" rel="noopener">OpenVLA paper</a>, <a href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener">Pi-zero paper</a></p>
 </div>
 <aside class="notes">
-<p>Dates refer to the original publication or preprint. These are representative designs, not a leaderboard or a survey of the latest releases. Their demonstrations and benchmarks use different setups; do not compare success rates without checking the tasks, robots, and data.</p>
+<p>RT-2 means Robotics Transformer 2. The table describes the original models, not later variants with similar names. RT-2 co-fine-tunes on robot and web vision-language tasks. OpenVLA adapts a pretrained vision-language model on robot demonstrations and releases its weights; the original model uses next-token prediction for discretized actions. Pi-zero adds a continuous-action expert trained with flow matching. The architecture’s visual projector converts image features into vectors compatible with the language backbone, but that detail is not what distinguishes the output designs here. Dates refer to the original publication or preprint. Different evaluation tasks, robots, and datasets prevent direct comparison of success rates from this table.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
